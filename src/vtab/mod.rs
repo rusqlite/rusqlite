@@ -139,6 +139,13 @@ impl<T: VTab> Module<T> {
         }
     }
 
+    /// Create a module with only the mandatory callbacks.
+    #[must_use]
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Self {
+        Self::eponymous_only_module()
+    }
+
     /// Create a read-only virtual table implementation.
     ///
     /// Step 2 of [Creating New Virtual Table Implementations](https://sqlite.org/vtab.html#creating_new_virtual_table_implementations).
@@ -147,7 +154,16 @@ impl<T: VTab> Module<T> {
     where
         T: CreateVTab,
     {
-        let mut module = Self::eponymous_only_module();
+        Self::eponymous_only_module().with_create()
+    }
+
+    /// Enable CreateVTab callbacks.
+    #[must_use]
+    pub const fn with_create(self) -> Self
+    where
+        T: CreateVTab,
+    {
+        let mut module = self;
         match T::KIND {
             VTabKind::EponymousOnly => module,
             VTabKind::Eponymous => {
@@ -175,7 +191,16 @@ impl<T: VTab> Module<T> {
     where
         T: UpdateVTab,
     {
-        let mut module = Self::read_only_module();
+        Self::read_only_module().with_update()
+    }
+
+    /// Enable UpdateVTab callbacks.
+    #[must_use]
+    pub const fn with_update(self) -> Self
+    where
+        T: UpdateVTab,
+    {
+        let mut module = self.with_create();
         module.base.xUpdate = Some(rust_update::<T>);
         module
     }
@@ -188,7 +213,16 @@ impl<T: VTab> Module<T> {
     where
         T: TransactionVTab,
     {
-        let mut module = Self::update_module();
+        Self::update_module().with_transactions()
+    }
+
+    /// Enable TransactionVTab callbacks.
+    #[must_use]
+    pub const fn with_transactions(self) -> Self
+    where
+        T: TransactionVTab,
+    {
+        let mut module = self;
         module.base.xBegin = Some(rust_begin::<T>);
         module.base.xSync = Some(rust_sync::<T>);
         module.base.xCommit = Some(rust_commit::<T>);
