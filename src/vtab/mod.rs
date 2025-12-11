@@ -196,6 +196,13 @@ impl<T: VTab> Module<T> {
         module
     }
 
+    /// Enable xRename.
+    #[must_use]
+    pub const fn with_rename(mut self) -> Self where T: RenameVTab {
+        self.base.xRename = Some(rust_rename::<T>);
+        self
+    }
+
     /// No `xRowid`
     #[must_use]
     pub const fn without_rowid(mut self) -> Self {
@@ -354,6 +361,17 @@ pub trait UpdateVTab: CreateVTab {
     /// Update: `args[0] != NULL: old rowid or PK, args[1]: new row id or PK,
     /// args[2]: ...`
     fn update(&mut self, args: &Updates<'_>) -> Result<()>;
+}
+
+/// Virtual table that supports renaming via ALTER TABLE RENAME.
+///
+/// See [SQLite doc](https://sqlite.org/vtab.html#the_xrename_method)
+pub trait RenameVTab: CreateVTab {
+    /// Notify the virtual table that it will be given a new name.
+    ///
+    /// If this method returns `Ok(())`, SQLite renames the table.
+    /// If this method returns an error, the renaming is prevented.
+    fn rename(&mut self, new_name: &str) -> Result<()>;
 }
 
 /// Writable virtual table instance with transaction support trait.
@@ -1535,6 +1553,21 @@ where
             .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
         )
     }
+}
+
+unsafe extern "C" fn rust_rename<T>(
+    vtab: *mut sqlite3_vtab,
+    new_name: *const c_char,
+) -> c_int
+where
+    T: RenameVTab,
+{
+    let vt = vtab.cast::<T>();
+    let name = match unsafe { CStr::from_ptr(new_name) }.to_str() {
+        Ok(s) => s,
+        Err(e) => return unsafe { vtab_error::<()>(vtab, Err(Error::Utf8Error(e))) },
+    };
+    unsafe { vtab_error(vtab, (*vt).rename(name)) }
 }
 
 /// Virtual table cursors can set an error message by assigning a string to
