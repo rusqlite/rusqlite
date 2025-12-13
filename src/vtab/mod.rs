@@ -178,7 +178,7 @@ impl<T: VTab> Module<T> {
                 xNext: Some(rust_next::<T::Cursor<'_>>),
                 xEof: Some(rust_eof::<T::Cursor<'_>>),
                 xColumn: Some(rust_column::<T::Cursor<'_>>),
-                xRowid: Some(rust_rowid::<T::Cursor<'_>>),
+                xRowid: if T::WITHOUT_ROWID { None } else { Some(rust_rowid::<T::Cursor<'_>>) },
                 xUpdate: None,
                 xBegin: None,
                 xSync: None,
@@ -427,6 +427,10 @@ pub unsafe trait VTab: Sized + Send {
     where
         Self: 'a;
 
+    /// Whether this is a WITHOUT ROWID virtual table.
+    /// If set to true, the generated CREATE TABLE statement _must_ include WITHOUT ROWID.
+    const WITHOUT_ROWID: bool = false;
+
     /// Establish a new connection to an existing virtual table.
     ///
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xconnect_method))
@@ -495,6 +499,7 @@ pub trait UpdateVTab: CreateVTab {
     /// args[2]: ...`
     ///
     /// Return the new rowid.
+    /// If the VTab is a WITHOUT_ROWID table, then the returned "rowid" is ignored.
     // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
     fn insert(&mut self, args: &Inserts<'_>) -> Result<i64>;
     /// Update: `args[0] != NULL: old rowid or PK, args[1]: new row id or PK,
@@ -1265,6 +1270,7 @@ pub unsafe trait VTabCursor: Sized {
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xcolumn_method))
     fn column(&self, ctx: &mut Context, i: c_int) -> Result<()>;
     /// Return the rowid of row that the cursor is currently pointing at.
+    /// Will not be called if the vtab is WITHOUT ROWID.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xrowid_method))
     fn rowid(&self) -> Result<i64>;
 }
