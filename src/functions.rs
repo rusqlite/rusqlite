@@ -92,8 +92,8 @@ unsafe fn report_error(ctx: *mut sqlite3_context, err: &Error) {
 /// Context is a wrapper for the SQLite function
 /// evaluation context.
 pub struct Context<'a> {
-    pub(crate) ctx: *mut sqlite3_context,
-    pub(crate) args: Values<'a>,
+    ctx: *mut sqlite3_context,
+    args: Values<'a>,
 }
 
 impl<'a> Deref for Context<'a> {
@@ -607,32 +607,6 @@ impl InnerConnection {
         F: Fn(&mut Context<'_>) -> Result<T> + Send + 'static,
         T: SqlFnOutput,
     {
-        unsafe extern "C" fn call_boxed_closure<F, T>(
-            ctx: *mut sqlite3_context,
-            argc: c_int,
-            argv: *mut *mut sqlite3_value,
-        ) where
-            F: Fn(&mut Context<'_>) -> Result<T>,
-            T: SqlFnOutput,
-        {
-            unsafe {
-                let r = catch_unwind(|| {
-                    let boxed_f: *const F = ffi::sqlite3_user_data(ctx).cast::<F>();
-                    assert!(!boxed_f.is_null(), "Internal error - null function pointer");
-                    let mut ctx = Context {
-                        ctx,
-                        args: Values::from_raw_parts(argv, argc),
-                    };
-                    (*boxed_f)(&mut ctx)
-                });
-                let Ok(r) = r else {
-                    report_error(ctx, &Error::UnwindingPanic);
-                    return;
-                };
-                sql_result(ctx, util::from_raw_parts(argv, argc), r);
-            }
-        }
-
         let c_name = fn_name.as_cstr()?;
         let boxed_f: *mut F = Box::into_raw(Box::new(x_func));
         let r = unsafe {
@@ -738,6 +712,32 @@ unsafe fn aggregate_context<A>(ctx: *mut sqlite3_context, bytes: usize) -> Optio
         return None;
     }
     Some(pac)
+}
+
+pub(crate) unsafe extern "C" fn call_boxed_closure<F, T>(
+    ctx: *mut sqlite3_context,
+    argc: c_int,
+    argv: *mut *mut sqlite3_value,
+) where
+    F: Fn(&mut Context<'_>) -> Result<T>,
+    T: SqlFnOutput,
+{
+    unsafe {
+        let r = catch_unwind(|| {
+            let boxed_f: *const F = ffi::sqlite3_user_data(ctx).cast::<F>();
+            assert!(!boxed_f.is_null(), "Internal error - null function pointer");
+            let mut ctx = Context {
+                ctx,
+                args: Values::from_raw_parts(argv, argc),
+            };
+            (*boxed_f)(&mut ctx)
+        });
+        let Ok(r) = r else {
+            report_error(ctx, &Error::UnwindingPanic);
+            return;
+        };
+        sql_result(ctx, util::from_raw_parts(argv, argc), r);
+    }
 }
 
 unsafe extern "C" fn call_boxed_step<A, D, T>(
