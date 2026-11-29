@@ -1540,7 +1540,7 @@ unsafe fn vtab_error<T>(vtab: *mut sqlite3_vtab, result: Result<T>) -> c_int {
                 if let Some(err_msg) = s {
                     set_err_msg(vtab, &err_msg);
                 }
-                err.extended_code
+                err.extended_code.into()
             }
             Err(err) => {
                 set_err_msg(vtab, &err.to_string());
@@ -1570,7 +1570,7 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
         match result {
             Ok(_) => ffi::SQLITE_OK,
             Err(Error::SqliteFailure(err, s)) => {
-                match err.extended_code {
+                match err.extended_code.into() {
                     ffi::SQLITE_TOOBIG => {
                         ffi::sqlite3_result_error_toobig(ctx);
                     }
@@ -1584,7 +1584,7 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
                         }
                     }
                 }
-                err.extended_code
+                err.extended_code.into()
             }
             Err(err) => {
                 ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_ERROR);

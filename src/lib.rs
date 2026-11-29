@@ -1542,10 +1542,10 @@ mod test {
             Err(Error::SqliteFailure(
                 ffi::Error {
                     code: ErrorCode::CannotOpen,
-                    extended_code: ffi::SQLITE_CANTOPEN,
+                    extended_code,
                 },
                 Some(msg)
-            )) if msg.contains(filename)
+            )) if msg.contains(filename) && extended_code == ffi::SQLITE_CANTOPEN.try_into().unwrap()
         );
     }
 
@@ -1968,10 +1968,10 @@ mod test {
             Error::SqliteFailure(
                 ffi::Error {
                     code: ErrorCode::ConstraintViolation,
-                    extended_code: ffi::SQLITE_CONSTRAINT_NOTNULL
+                    extended_code,
                 },
                 _
-            )
+            ) if extended_code == ffi::SQLITE_CONSTRAINT_NOTNULL.try_into().unwrap()
         );
         Ok(())
     }
@@ -2496,10 +2496,10 @@ mod test {
             Err(Error::SqliteFailure(
                 ffi::Error {
                     code: ErrorCode::NotFound,
-                    extended_code: ffi::SQLITE_NOTFOUND,
+                    extended_code,
                 },
                 None
-            ))
+            )) if extended_code == ffi::SQLITE_NOTFOUND.try_into().unwrap()
         );
 
         let mut size = 32768;
