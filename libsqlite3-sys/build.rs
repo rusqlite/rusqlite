@@ -193,7 +193,15 @@ mod build_bundled {
                 .flag("-DSQLITE_EXTRA_INIT=sqlcipher_extra_init")
                 .flag("-DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown")
                 .flag("-DHAVE_STDINT_H=1");
+        }
 
+        // A provider named in LIBSQLITE3_FLAGS replaces OpenSSL / CommonCrypto.
+        let custom_crypto = env::var("LIBSQLITE3_FLAGS").is_ok_and(|flags| {
+            flags
+                .split_whitespace()
+                .any(|flag| flag.starts_with("-DSQLCIPHER_CRYPTO_CUSTOM="))
+        });
+        if cfg!(feature = "bundled-sqlcipher") && !custom_crypto {
             let target = env::var("TARGET").unwrap();
             let host = env::var("HOST").unwrap();
 
