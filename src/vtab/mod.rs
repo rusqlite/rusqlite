@@ -261,7 +261,7 @@ impl VTabConnection {
 /// # Safety
 ///
 /// The first item in a struct implementing `VTab` must be
-/// `rusqlite::sqlite3_vtab`, and the struct must be `#[repr(C)]`.
+/// [`crate::vtab::sqlite3_vtab`], and the struct must be `#[repr(C)]`.
 ///
 /// ```rust,ignore
 /// #[repr(C)]
@@ -487,8 +487,14 @@ impl IndexInfo {
     }
 
     /// Information about what parameters to pass to [`VTabCursor::filter`].
+    ///
+    /// # Failure
+    ///
+    /// Will panic if `constraint_idx` is greater than or equal to
+    /// [`crate::ffi::sqlite3_index_info::nConstraint`].
     #[inline]
     pub fn constraint_usage(&mut self, constraint_idx: usize) -> IndexConstraintUsage<'_> {
+        self.check_constraint_index(constraint_idx).unwrap();
         let constraint_usages =
             unsafe { from_raw_parts_mut((*self.0).aConstraintUsage, (*self.0).nConstraint) };
         IndexConstraintUsage(&mut constraint_usages[constraint_idx])
@@ -867,7 +873,13 @@ impl<'a> Deref for Filters<'a> {
 }
 impl Filters<'_> {
     /// Find all elements on the right-hand side of an IN constraint
+    ///
+    /// # Failure
+    ///
+    /// Will panic if `idx` is greater than or equal to
+    /// [`self.len()`](crate::types::Values::len).
     pub fn in_values(&self, idx: usize) -> Result<InValues<'_>> {
+        assert!(idx < self.len());
         let list = self.args[idx];
         Ok(InValues {
             list,
@@ -954,9 +966,15 @@ impl Updates<'_> {
     /// Returns `true` if and only
     /// - if the column corresponding to `idx` is unchanged by the UPDATE operation that the [`UpdateVTab::update`] method call was invoked to implement
     /// - and if and the prior [`VTabCursor::column`] method call that was invoked to extract the value for that column returned without setting a result.
+    ///
+    /// # Failure
+    ///
+    /// Will panic if `idx` is greater than or equal to
+    /// [`self.len()`](crate::types::Values::len).
     #[inline]
     #[must_use]
     pub fn no_change(&self, idx: usize) -> bool {
+        assert!(idx < self.values.len());
         unsafe { ffi::sqlite3_value_nochange(self.values.args[idx]) != 0 }
     }
 
