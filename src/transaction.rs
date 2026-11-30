@@ -421,7 +421,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     #[inline]
@@ -433,7 +433,7 @@ impl Connection {
     ///
     /// See [`transaction`](Connection::transaction).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     #[inline]
@@ -471,7 +471,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails. The specific
     /// error returned if transactions are nested is currently unspecified.
@@ -501,7 +501,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     #[inline]
@@ -513,7 +513,7 @@ impl Connection {
     ///
     /// See [`savepoint`](Connection::savepoint).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     #[inline]

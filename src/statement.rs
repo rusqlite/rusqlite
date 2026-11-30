@@ -99,7 +99,7 @@ impl Statement<'_> {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if binding parameters fails, the executed statement
     /// returns rows (in which case `query` should be used instead), or the
@@ -120,7 +120,7 @@ impl Statement<'_> {
     /// cannot detect, such as by calling it on a statement which _updates_
     /// a single item rather than inserting one. Please don't do that.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if no row is inserted or many rows are inserted.
     #[inline]
@@ -330,7 +330,7 @@ impl Statement<'_> {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if binding parameters fails.
     #[inline]
@@ -364,7 +364,7 @@ impl Statement<'_> {
     /// this to get a `Result<Option<T>>` (requires that the trait
     /// `rusqlite::OptionalExtension` is imported).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     pub fn query_row<T, P, F>(&mut self, params: P, f: F) -> Result<T>
@@ -388,7 +388,7 @@ impl Statement<'_> {
     /// this to get a `Result<Option<T>>` (requires that the trait
     /// `rusqlite::OptionalExtension` is imported).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     pub fn query_one<T, P, F>(&mut self, params: P, f: F) -> Result<T>
@@ -409,7 +409,7 @@ impl Statement<'_> {
     /// Functionally equivalent to the `Drop` implementation, but allows
     /// callers to see any errors that occur.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     #[inline]
@@ -432,7 +432,7 @@ impl Statement<'_> {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return Err if `name` is invalid. Will return Ok(None) if the name
     /// is valid but not a bound parameter of this statement.
@@ -454,7 +454,7 @@ impl Statement<'_> {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `None` if the column index is out of bounds or if the
     /// parameter is positional.
@@ -584,7 +584,7 @@ impl Statement<'_> {
     /// This should not generally be used outside special cases, and
     /// functions in the [`Statement::execute`] family should be preferred.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the executed statement returns rows (in which case
     /// `query` should be used instead), or the underlying SQLite call fails.

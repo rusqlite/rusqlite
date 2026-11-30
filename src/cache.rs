@@ -30,7 +30,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
@@ -129,7 +129,7 @@ impl StatementCache {
     // Search the cache for a prepared-statement object that implements `sql`.
     // If no such prepared-statement can be found, allocate and prepare a new one.
     //
-    // # Failure
+    // # Errors
     //
     // Will return `Err` if no cached statement can be found and the underlying
     // SQLite prepare call fails.
