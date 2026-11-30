@@ -488,7 +488,7 @@ impl IndexInfo {
 
     /// Information about what parameters to pass to [`VTabCursor::filter`].
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `constraint_idx` is greater than or equal to
     /// [`crate::ffi::sqlite3_index_info::nConstraint`].
@@ -874,7 +874,7 @@ impl<'a> Deref for Filters<'a> {
 impl Filters<'_> {
     /// Find all elements on the right-hand side of an IN constraint
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `idx` is greater than or equal to
     /// [`self.len()`](crate::types::Values::len).
@@ -967,7 +967,7 @@ impl Updates<'_> {
     /// - if the column corresponding to `idx` is unchanged by the UPDATE operation that the [`UpdateVTab::update`] method call was invoked to implement
     /// - and if and the prior [`VTabCursor::column`] method call that was invoked to extract the value for that column returned without setting a result.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `idx` is greater than or equal to
     /// [`self.len()`](crate::types::Values::len).

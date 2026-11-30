@@ -120,10 +120,12 @@ impl Context<'_> {
 
     /// Returns the `idx`th argument as a `T`.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `idx` is greater than or equal to
     /// [`self.len()`](Context::len).
+    ///
+    /// # Errors
     ///
     /// Will return Err if the underlying SQLite type cannot be converted to a
     /// `T`.
@@ -146,7 +148,7 @@ impl Context<'_> {
 
     /// Returns the `idx`th argument as a `ValueRef`.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `idx` is greater than or equal to
     /// [`self.len()`](Context::len).
@@ -167,7 +169,7 @@ impl Context<'_> {
 
     /// Returns the subtype of `idx`th argument.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `idx` is greater than or equal to
     /// [`self.len()`](Context::len).
@@ -184,7 +186,7 @@ impl Context<'_> {
     /// See `https://www.sqlite.org/c3ref/get_auxdata.html` for a discussion of
     /// this feature, or the unit tests of this module for an example.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `arg` is greater than or equal to
     /// [`self.len()`](Context::len).
@@ -209,7 +211,7 @@ impl Context<'_> {
     /// `https://www.sqlite.org/c3ref/get_auxdata.html` for a discussion of
     /// this feature, or the unit tests of this module for an example.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `arg` is less than 0 or greater than or equal to
     /// [`self.len()`](Context::len).
@@ -235,7 +237,7 @@ impl Context<'_> {
     /// associated, and Ok(Some(v)) if it has. Returns an error if the
     /// requested type does not match.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `arg` is less than 0 or greater than or equal to
     /// [`self.len()`](Context::len).
@@ -468,7 +470,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return Err if the function could not be attached to the connection.
     #[inline]
@@ -491,7 +493,7 @@ impl Connection {
     /// Attach a user-defined aggregate function to this
     /// database connection.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return Err if the function could not be attached to the connection.
     #[inline]
@@ -543,7 +545,7 @@ impl Connection {
     /// given to [`create_scalar_function`](Connection::create_scalar_function)
     /// or [`create_aggregate_function`](Connection::create_aggregate_function).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return Err if the function could not be removed.
     #[inline]

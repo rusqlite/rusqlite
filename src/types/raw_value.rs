@@ -49,7 +49,7 @@ impl Values<'_> {
 
     /// Returns the subtype of value at `idx`.
     ///
-    /// # Failure
+    /// # Panics
     ///
     /// Will panic if `idx` is greater than or equal to
     /// [`self.len()`](Values::len).
@@ -171,7 +171,7 @@ impl RawValue {
     ///
     /// `idx` is used only for error reporting.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return Err if the underlying SQLite type cannot be converted to a
     /// `T`.
