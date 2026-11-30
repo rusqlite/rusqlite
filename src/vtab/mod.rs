@@ -273,7 +273,7 @@ impl VTabConnection {
 /// ```
 ///
 /// (See [SQLite doc](https://sqlite.org/c3ref/vtab.html))
-pub unsafe trait VTab<'vtab>: Sized {
+pub unsafe trait VTab<'vtab>: Sized + Send {
     /// Client data passed to [`Connection::create_module`].
     type Aux: Send + Sync + 'static + RefUnwindSafe;
     /// Specific cursor implementation
@@ -1690,6 +1690,7 @@ mod test {
         struct SubTypeVTab {
             base: ffi::sqlite3_vtab,
         }
+        unsafe impl Send for SubTypeVTab {}
         #[repr(C)]
         struct SubTypeVTabCursor {
             base: ffi::sqlite3_vtab_cursor,

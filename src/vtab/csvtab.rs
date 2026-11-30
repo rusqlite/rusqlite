@@ -68,6 +68,7 @@ struct CsvTab {
     /// Offset to start of data
     offset_first_row: csv::Position,
 }
+unsafe impl Send for CsvTab {}
 
 impl CsvTab {
     fn reader(&self) -> Result<csv::Reader<File>, csv::Error> {

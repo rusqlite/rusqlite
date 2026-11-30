@@ -70,6 +70,7 @@ struct ArrayTab {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab,
 }
+unsafe impl Send for ArrayTab {}
 
 unsafe impl<'vtab> VTab<'vtab> for ArrayTab {
     type Aux = ();
