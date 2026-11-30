@@ -22,6 +22,7 @@ fn test_dummy_module() -> rusqlite::Result<()> {
         /// Base class. Must be first
         base: sqlite3_vtab,
     }
+    unsafe impl Send for DummyTab {}
 
     unsafe impl<'vtab> VTab<'vtab> for DummyTab {
         type Aux = ();

@@ -55,6 +55,7 @@ struct SeriesTab {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab,
 }
+unsafe impl Send for SeriesTab {}
 
 unsafe impl<'vtab> VTab<'vtab> for SeriesTab {
     type Aux = ();

@@ -113,6 +113,8 @@ impl Drop for VTabLog {
     }
 }
 
+unsafe impl Send for VTabLog {}
+
 unsafe impl<'vtab> VTab<'vtab> for VTabLog {
     type Aux = ();
     type Cursor = VTabLogCursor<'vtab>;
