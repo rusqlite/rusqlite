@@ -58,6 +58,13 @@ fn is_compiler(compiler_name: &str) -> bool {
     env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|v| v == compiler_name)
 }
 
+/// Tells whether we're building for `wasm32-unknown-unknown`.
+/// See [`win_target`]
+fn wasm32_unknown_unknown_target() -> bool {
+    env::var("CARGO_CFG_TARGET_FAMILY").is_ok_and(|v| v == "wasm")
+        && env::var("CARGO_CFG_TARGET_OS").is_ok_and(|v| v == "unknown")
+}
+
 /// Copy bindgen file from `dir` to `out_path`.
 fn copy_bindings<T: AsRef<Path>>(dir: &str, bindgen_name: &str, out_path: T) {
     let from = if cfg!(feature = "loadable_extension") {
@@ -75,6 +82,29 @@ fn main() {
         // When inside mozilla-central, we are included into the build with
         // sqlite3.o directly, so we don't want to provide any linker arguments.
         copy_bindings("sqlite3", "bindgen_bundled_version", out_path);
+        return;
+    }
+    if wasm32_unknown_unknown_target() && cfg!(feature = "bundled-wasm") {
+        // sqlite-wasm-rs compiles and links SQLite (or SQLCipher), the musl shim,
+        // and the default VFS, so libsqlite3-sys only emits its own bindings.
+        #[cfg(feature = "buildtime_bindgen")]
+        {
+            #[cfg(feature = "bundled-sqlcipher")]
+            let dir = sqlcipher_src::source_dir().to_string_lossy().into_owned();
+            #[cfg(not(feature = "bundled-sqlcipher"))]
+            let dir = format!("{}/sqlite3", env!("CARGO_MANIFEST_DIR"));
+            bindings::write_to_out_dir(HeaderLocation::FromPath(dir), &out_path);
+        }
+        #[cfg(not(feature = "buildtime_bindgen"))]
+        copy_bindings(
+            if cfg!(feature = "bundled-sqlcipher") {
+                "sqlcipher"
+            } else {
+                "sqlite3"
+            },
+            "bindgen_bundled_version",
+            out_path,
+        );
         return;
     }
 
@@ -682,6 +712,11 @@ mod bindings {
                 .blocklist_function("sqlite3_str_vappendf")
                 .blocklist_type("va_list")
                 .blocklist_item("__.*");
+        }
+        if super::wasm32_unknown_unknown_target() {
+            // Workaround for bindgen issue #1941, ensuring symbols are public.
+            // https://github.com/rust-lang/rust-bindgen/issues/1941
+            bindings = bindings.clang_arg("-fvisibility=default");
         }
 
         let bindings = bindings

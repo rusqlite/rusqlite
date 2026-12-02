@@ -52,28 +52,28 @@ functions = []
 # sqlite3_log / sqlite3_trace_v2
 trace = []
 # Use bundled SQLite sources (instead of the one provided by your OS / distribution)
-bundled = ["libsqlite3-sys?/bundled", "modern_sqlite"]
+bundled = ["libsqlite3-sys/bundled", "modern_sqlite"]
 # Use SQLCipher instead of SQLite
-bundled-sqlcipher = ["libsqlite3-sys?/bundled-sqlcipher", "bundled", "codec", "sqlite-wasm-rs?/sqlcipher"]
+bundled-sqlcipher = ["libsqlite3-sys/bundled-sqlcipher", "bundled", "codec"]
 bundled-sqlcipher-vendored-openssl = [
-    "libsqlite3-sys?/bundled-sqlcipher-vendored-openssl",
+    "libsqlite3-sys/bundled-sqlcipher-vendored-openssl",
     "bundled-sqlcipher",
 ]
-buildtime_bindgen = ["libsqlite3-sys?/buildtime_bindgen", "sqlite-wasm-rs?/bindgen"]
+buildtime_bindgen = ["libsqlite3-sys/buildtime_bindgen"]
 # sqlite3_limit
 limits = []
 # Used to generate a cdylib
-loadable_extension = ["libsqlite3-sys?/loadable_extension"]
+loadable_extension = ["libsqlite3-sys/loadable_extension"]
 # sqlite3_commit_hook, sqlite3_rollback_hook, ...
 hooks = ["wal"]
 # if SQLITE_ENABLE_PREUPDATE_HOOK
-preupdate_hook = ["libsqlite3-sys?/preupdate_hook", "hooks"]
+preupdate_hook = ["libsqlite3-sys/preupdate_hook", "hooks"]
 # u64, usize, NonZeroU64, NonZeroUsize
 fallible_uint = []
 i128_blob = []
-sqlcipher = ["libsqlite3-sys?/sqlcipher"]
+sqlcipher = ["libsqlite3-sys/sqlcipher"]
 # SQLITE_ENABLE_UNLOCK_NOTIFY
-unlock_notify = ["libsqlite3-sys?/unlock_notify"]
+unlock_notify = ["libsqlite3-sys/unlock_notify"]
 # if not SQLITE_OMIT_VIRTUALTABLE
 # sqlite3_vtab
 vtab = []
@@ -82,7 +82,7 @@ csvtab = ["csv", "vtab"]
 array = ["vtab", "pointer"]
 # if SQLITE_ENABLE_SESSION
 # session extension
-session = ["libsqlite3-sys?/session", "hooks"]
+session = ["libsqlite3-sys/session", "hooks"]
 # if not SQLITE_OMIT_WINDOWFUNC
 # sqlite3_create_window_function
 window = ["functions"]
@@ -91,23 +91,23 @@ series = ["vtab"]
 # check for invalid query.
 extra_check = []
 # ]3.45.3, last]
-modern_sqlite = ["libsqlite3-sys?/bundled_bindings"]
-in_gecko = ["modern_sqlite", "libsqlite3-sys?/in_gecko"]
-bundled-windows = ["libsqlite3-sys?/bundled-windows"]
+modern_sqlite = ["libsqlite3-sys/bundled_bindings"]
+in_gecko = ["modern_sqlite", "libsqlite3-sys/in_gecko"]
+bundled-windows = ["libsqlite3-sys/bundled-windows"]
 # Build bundled sqlite with -fsanitize=address
-with-asan = ["libsqlite3-sys?/with-asan"]
+with-asan = ["libsqlite3-sys/with-asan"]
 # if SQLITE_ENABLE_COLUMN_METADATA
-column_metadata = ["libsqlite3-sys?/column_metadata"]
+column_metadata = ["libsqlite3-sys/column_metadata"]
 # if not SQLITE_OMIT_DECLTYPE
 column_decltype = []
-wasm32-wasi-vfs = ["libsqlite3-sys?/wasm32-wasi-vfs"]
-wasm-bindgen = ["sqlite-wasm-rs?/wasm-bindgen"]
+wasm32-wasi-vfs = ["libsqlite3-sys/wasm32-wasi-vfs"]
+wasm-bindgen = ["libsqlite3-sys/wasm-bindgen"]
 # if not SQLITE_OMIT_DESERIALIZE
 serialize = []
 # pointer passing interfaces: 3.20.0
 pointer = []
-# On wasm32-unknown-unknown builds use the sqlite-wasm-rs crate instead of libsqlite3-sys
-ffi-sqlite-wasm-rs = ["dep:sqlite-wasm-rs"]
+# On wasm32-unknown-unknown builds link SQLite through sqlite-wasm-rs
+ffi-sqlite-wasm-rs = ["libsqlite3-sys/bundled-wasm"]
 # sqlite3_wal_checkpoint_v2
 wal = []
 
@@ -179,13 +179,9 @@ uuid = { version = "1.28", optional = true }
 smallvec = "1.6.1"
 # WIP comptime checks
 rusqlite-macros = { path = "rusqlite-macros", version = "0.4.4", optional = true }
-
-[target.'cfg(not(all(target_family = "wasm", target_os = "unknown")))'.dependencies]
 libsqlite3-sys = { path = "libsqlite3-sys", version = "0.40.0" }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
-libsqlite3-sys = { path = "libsqlite3-sys", version = "0.40.0", optional = true }
-sqlite-wasm-rs = { version = ">=0.6.3, <0.7.0", default-features = false, optional = true }
 chrono = { version = "0.4.42", optional = true, default-features = false, features = ["wasmbind"] }
 jiff = { version = "1.0", optional = true, default-features = false, features = ["js"] }
 time = { version = "0.3.47", optional = true, features = ["wasm-bindgen"] }
