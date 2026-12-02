@@ -53,7 +53,7 @@ wasm-bindgen = ["bundled-wasm", "sqlite-wasm-rs?/wasm-bindgen"]
 openssl-sys = { version = "0.9.103", optional = true }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
-sqlite-wasm-rs = { version = ">=0.6.3, <0.7.0", default-features = false, optional = true }
+sqlite-wasm-rs = { version = ">=0.6.3, <0.8.0", default-features = false, optional = true }
 
 [build-dependencies]
 bindgen = { version = "0.73", optional = true, default-features = false, features = [
