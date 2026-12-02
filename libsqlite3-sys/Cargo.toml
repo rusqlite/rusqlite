@@ -53,7 +53,7 @@ wasm-bindgen = ["bundled-wasm", "sqlite-wasm-rs?/wasm-bindgen"]
 openssl-sys = { version = "0.9.103", optional = true }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
-sqlite-wasm-rs = { version = ">=0.6.3, <0.7.0", default-features = false, optional = true }
+sqlite-wasm-rs = { version = ">=0.7.0, <0.8.0", default-features = false, optional = true }
 
 [build-dependencies]
 bindgen = { version = "0.73", optional = true, default-features = false, features = [
@@ -61,7 +61,7 @@ bindgen = { version = "0.73", optional = true, default-features = false, feature
 ] }
 pkg-config = { version = "0.3.19", optional = true }
 cc = { version = "1.2.27", optional = true }
-sqlcipher-src = { version = "=420.0.0", optional = true }
+sqlcipher-src = { version = "=421.0.0", optional = true }
 vcpkg = { version = "0.2.15", optional = true }
 # for loadable_extension:
 prettyplease = { version = "0.3.0", optional = true }
