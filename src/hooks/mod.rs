@@ -411,7 +411,7 @@ impl Connection {
                         Ok(()) => ffi::SQLITE_OK,
                         Err(e) => e
                             .sqlite_error()
-                            .map_or(ffi::SQLITE_ERROR, |x| x.extended_code),
+                            .map_or(ffi::SQLITE_ERROR, |x| x.extended_code.into()),
                     }
                 })
                 .unwrap_or_default()

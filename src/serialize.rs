@@ -153,7 +153,7 @@ impl Connection {
             Error::SqliteFailure(
                 ffi::Error {
                     code: ffi::ErrorCode::CannotOpen,
-                    extended_code: ffi::SQLITE_IOERR,
+                    extended_code: ffi::SQLITE_IOERR.try_into().unwrap(),
                 },
                 Some(format!("{e}")),
             )
@@ -263,10 +263,10 @@ mod test {
             Error::SqliteFailure(
                 ffi::Error {
                     code: ffi::ErrorCode::CannotOpen,
-                    extended_code: ffi::SQLITE_IOERR,
+                    extended_code,
                 },
                 Some(_),
-            )
+            ) if extended_code == ffi::SQLITE_IOERR.try_into().unwrap()
         );
         Ok(())
     }

@@ -70,7 +70,7 @@ use crate::{Connection, Error, InnerConnection, Name, Result, str_to_cstring};
 unsafe fn report_error(ctx: *mut sqlite3_context, err: &Error) {
     unsafe {
         if let Error::SqliteFailure(ref err, ref s) = *err {
-            ffi::sqlite3_result_error_code(ctx, err.extended_code);
+            ffi::sqlite3_result_error_code(ctx, err.extended_code.into());
             if let Some(Ok(cstr)) = s.as_ref().map(|s| str_to_cstring(s)) {
                 ffi::sqlite3_result_error(ctx, cstr.as_ptr(), -1);
             }

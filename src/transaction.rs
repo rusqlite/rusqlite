@@ -598,10 +598,10 @@ mod test {
             Error::SqliteFailure(
                 crate::ffi::Error {
                     code: crate::ErrorCode::Unknown,
-                    extended_code: crate::ffi::SQLITE_ERROR,
+                    extended_code,
                 },
                 Some(msg),
-            ) if msg.contains("transaction")
+            ) if msg.contains("transaction") && extended_code == crate::ffi::SQLITE_ERROR.try_into().unwrap()
         );
     }
 
