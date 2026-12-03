@@ -120,7 +120,6 @@ modern-full = [
     "backup",
     "blob",
     "modern_sqlite",
-    "chrono",
     "collation",
     "column_metadata",
     "column_decltype",
@@ -162,7 +161,7 @@ time = { version = "0.3.47", features = [
 bitflags = "2.6.0"
 # LRU cache of statement
 hashlink = { version = "0.12", optional = true }
-# Chrono Date/Time/Timestamp persistence
+# deprecated, use jiff or time instead
 chrono = { version = "0.4.42", optional = true, default-features = false, features = [
     "clock",
 ] }
