@@ -8,6 +8,9 @@ use crate::{Connection, Result};
 
 /// Database Connection Configuration Options
 /// See [Database Connection Configuration Options](https://sqlite.org/c3ref/c_dbconfig_enable_fkey.html) for details.
+///
+/// `SQLITE_DBCONFIG_LOOKASIDE` takes a size and a count rather than a boolean:
+/// see [`Connection::configure_lookaside`].
 #[repr(i32)]
 #[derive(Copy, Clone, Debug)]
 #[expect(non_camel_case_types)]
@@ -133,6 +136,57 @@ impl Connection {
             Ok(val != 0)
         }
     }
+
+    /// Configures the [lookaside memory allocator](https://sqlite.org/malloc.html#lookaside)
+    /// of this connection: `num_slots` slots of `slot_size` bytes each.
+    ///
+    /// This calls `sqlite3_db_config(db, SQLITE_DBCONFIG_LOOKASIDE, NULL, slot_size, num_slots)`:
+    /// the buffer is always NULL, so SQLite allocates and frees the lookaside
+    /// memory itself.
+    ///
+    /// - `slot_size` is rounded down to a multiple of 8 and reduced to at most
+    ///   65528; `num_slots` is reduced so that the buffer does not exceed
+    ///   2,147,418,112 bytes, as SQLite 3.50.0 and later do themselves.
+    /// - A `slot_size` or a `num_slots` of zero disables lookaside.
+    /// - If SQLite cannot allocate the buffer, lookaside is silently disabled.
+    /// - Since SQLite 3.31.0 the buffer is shared between slots of `slot_size`
+    ///   bytes and smaller 128-byte slots, so the number of slots can differ
+    ///   from `num_slots`.
+    ///
+    /// The default configuration is a compile-time option of SQLite
+    /// (`SQLITE_DEFAULT_LOOKASIDE`, 40 slots of 1200 bytes in current releases)
+    /// which `SQLITE_CONFIG_LOOKASIDE` can override for the whole process
+    /// before SQLite is initialized.
+    ///
+    /// See [`SQLITE_DBCONFIG_LOOKASIDE`](https://sqlite.org/c3ref/c_dbconfig_defensive.html#sqlitedbconfiglookaside).
+    ///
+    /// # Errors
+    ///
+    /// Will return `Err` with `SQLITE_BUSY`, leaving the configuration
+    /// unchanged, if lookaside memory is in use on this connection, as it
+    /// usually is while a statement prepared on it is alive. Call this right
+    /// after opening the connection.
+    #[cfg(not(feature = "loadable_extension"))]
+    #[inline]
+    pub fn configure_lookaside(&self, slot_size: usize, num_slots: usize) -> Result<()> {
+        // Bound the values as SQLite 3.50.0 and later do: before 3.49.1,
+        // SQLite multiplies them as `int`s, which large values overflow.
+        let slot_size = slot_size.min(65528) & !7;
+        let num_slots = num_slots.min(0x7fff_0000 / slot_size.max(1));
+        let c = self.db.borrow_mut();
+        // SAFETY: SQLITE_DBCONFIG_LOOKASIDE takes a `void*` and two `int`s,
+        // as passed here. With a null buffer SQLite allocates and frees the
+        // lookaside memory itself, and both values were bounded to fit an `int`.
+        check(unsafe {
+            ffi::sqlite3_db_config(
+                c.db(),
+                ffi::SQLITE_DBCONFIG_LOOKASIDE,
+                std::ptr::null_mut::<std::ffi::c_void>(),
+                slot_size as c_int,
+                num_slots as c_int,
+            )
+        })
+    }
 }
 
 #[cfg(all(test, not(miri)))]
@@ -141,7 +195,7 @@ mod test {
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::DbConfig;
-    use crate::{Connection, Result};
+    use crate::{Connection, ErrorCode, Result};
 
     #[test]
     fn test_db_config() -> Result<()> {
@@ -166,6 +220,42 @@ mod test {
             db.db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER),
             Ok(opposite)
         );
+        Ok(())
+    }
+
+    #[test]
+    fn test_configure_lookaside() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.configure_lookaside(512, 64)?;
+        db.execute_batch("CREATE TABLE t(x); INSERT INTO t VALUES (42);")?;
+        assert_eq!(db.query_row("SELECT x FROM t", [], |r| r.get(0)), Ok(42));
+
+        // Every statement has been finalized, so the configuration can
+        // change again: a zero size or a zero count disables lookaside.
+        db.configure_lookaside(0, 0)?;
+        assert_eq!(db.query_row("SELECT x FROM t", [], |r| r.get(0)), Ok(42));
+        db.configure_lookaside(usize::MAX, 0)?;
+        db.configure_lookaside(0, usize::MAX)?;
+        assert_eq!(db.query_row("SELECT x FROM t", [], |r| r.get(0)), Ok(42));
+        Ok(())
+    }
+
+    #[test]
+    fn test_configure_lookaside_busy() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.configure_lookaside(512, 64)?;
+        let stmt = db.prepare("SELECT 1")?;
+        let err = db.configure_lookaside(256, 32).unwrap_err();
+        assert_eq!(err.sqlite_error_code(), Some(ErrorCode::DatabaseBusy));
+        drop(stmt);
+        db.configure_lookaside(256, 32)?;
+
+        // Disabled lookaside holds no memory, so a live statement does not
+        // prevent a change.
+        db.configure_lookaside(0, 0)?;
+        let mut stmt = db.prepare("SELECT 1")?;
+        db.configure_lookaside(256, 32)?;
+        assert_eq!(stmt.query_row([], |r| r.get(0)), Ok(1));
         Ok(())
     }
 }
