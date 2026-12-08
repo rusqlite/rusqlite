@@ -12,7 +12,6 @@ fn test_dummy_module() -> rusqlite::Result<()> {
     use rusqlite::{Connection, Result, version_number};
     use std::borrow::Cow;
     use std::ffi::CStr;
-    use std::marker::PhantomData;
     use std::os::raw::c_int;
 
     const MODULE: Module<DummyTab> = Module::eponymous_only_module();
@@ -24,9 +23,9 @@ fn test_dummy_module() -> rusqlite::Result<()> {
     }
     unsafe impl Send for DummyTab {}
 
-    unsafe impl<'vtab> VTab<'vtab> for DummyTab {
+    unsafe impl VTab for DummyTab {
         type Aux = ();
-        type Cursor = DummyTabCursor<'vtab>;
+        type Cursor = DummyTabCursor;
 
         fn connect(
             _: &mut VTabConnection,
@@ -48,22 +47,21 @@ fn test_dummy_module() -> rusqlite::Result<()> {
             Ok(true)
         }
 
-        fn open(&'vtab mut self) -> Result<DummyTabCursor<'vtab>> {
+        fn open(&mut self) -> Result<DummyTabCursor> {
             Ok(DummyTabCursor::default())
         }
     }
 
     #[derive(Default)]
     #[repr(C)]
-    struct DummyTabCursor<'vtab> {
+    struct DummyTabCursor {
         /// Base class. Must be first
         base: sqlite3_vtab_cursor,
         /// The rowid
         row_id: i64,
-        phantom: PhantomData<&'vtab DummyTab>,
     }
 
-    unsafe impl VTabCursor for DummyTabCursor<'_> {
+    unsafe impl VTabCursor for DummyTabCursor {
         fn filter(
             &mut self,
             _idx_num: c_int,

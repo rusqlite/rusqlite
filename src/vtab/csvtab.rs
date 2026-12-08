@@ -24,7 +24,6 @@
 use std::borrow::Cow;
 use std::ffi::{CStr, CString, c_int};
 use std::fs::File;
-use std::marker::PhantomData;
 use std::path::Path;
 use std::str;
 
@@ -88,9 +87,9 @@ impl CsvTab {
     }
 }
 
-unsafe impl<'vtab> VTab<'vtab> for CsvTab {
+unsafe impl VTab for CsvTab {
     type Aux = ();
-    type Cursor = CsvTabCursor<'vtab>;
+    type Cursor = CsvTabCursor;
 
     fn connect(
         db: &mut VTabConnection,
@@ -248,18 +247,18 @@ unsafe impl<'vtab> VTab<'vtab> for CsvTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<CsvTabCursor<'_>> {
+    fn open(&mut self) -> Result<CsvTabCursor> {
         Ok(CsvTabCursor::new(self.reader()?))
     }
 }
 
-impl CreateVTab<'_> for CsvTab {
+impl CreateVTab for CsvTab {
     const KIND: VTabKind = VTabKind::Default;
 }
 
 /// A cursor for the CSV virtual table
 #[repr(C)]
-struct CsvTabCursor<'vtab> {
+struct CsvTabCursor {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab_cursor,
     /// The CSV reader object
@@ -269,18 +268,16 @@ struct CsvTabCursor<'vtab> {
     /// Values of the current row
     cols: csv::StringRecord,
     eof: bool,
-    phantom: PhantomData<&'vtab CsvTab>,
 }
 
-impl CsvTabCursor<'_> {
-    fn new<'vtab>(reader: csv::Reader<File>) -> CsvTabCursor<'vtab> {
+impl CsvTabCursor {
+    fn new(reader: csv::Reader<File>) -> CsvTabCursor {
         CsvTabCursor {
             base: ffi::sqlite3_vtab_cursor::default(),
             reader,
             row_number: 0,
             cols: csv::StringRecord::new(),
             eof: false,
-            phantom: PhantomData,
         }
     }
 
@@ -290,7 +287,7 @@ impl CsvTabCursor<'_> {
     }
 }
 
-unsafe impl VTabCursor for CsvTabCursor<'_> {
+unsafe impl VTabCursor for CsvTabCursor {
     // Only a full table scan is supported.  So `filter` simply rewinds to
     // the beginning.
     fn filter(

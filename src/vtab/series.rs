@@ -5,7 +5,6 @@
 //! `https://www.sqlite.org/series.html`
 use std::borrow::Cow;
 use std::ffi::{CStr, c_int};
-use std::marker::PhantomData;
 
 use crate::ffi;
 use crate::types::Type;
@@ -57,9 +56,9 @@ struct SeriesTab {
 }
 unsafe impl Send for SeriesTab {}
 
-unsafe impl<'vtab> VTab<'vtab> for SeriesTab {
+unsafe impl VTab for SeriesTab {
     type Aux = ();
-    type Cursor = SeriesTabCursor<'vtab>;
+    type Cursor = SeriesTabCursor;
 
     fn connect(
         db: &mut VTabConnection,
@@ -161,7 +160,7 @@ unsafe impl<'vtab> VTab<'vtab> for SeriesTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<SeriesTabCursor<'_>> {
+    fn open(&mut self) -> Result<SeriesTabCursor> {
         Ok(SeriesTabCursor::default())
     }
 }
@@ -169,7 +168,7 @@ unsafe impl<'vtab> VTab<'vtab> for SeriesTab {
 /// A cursor for the Series virtual table
 #[derive(Default)]
 #[repr(C)]
-struct SeriesTabCursor<'vtab> {
+struct SeriesTabCursor {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab_cursor,
     /// True to count down rather than up
@@ -184,10 +183,9 @@ struct SeriesTabCursor<'vtab> {
     max_value: i64,
     /// Increment ("step")
     step: i64,
-    phantom: PhantomData<&'vtab SeriesTab>,
 }
 
-unsafe impl VTabCursor for SeriesTabCursor<'_> {
+unsafe impl VTabCursor for SeriesTabCursor {
     fn filter(
         &mut self,
         idx_num: c_int,
