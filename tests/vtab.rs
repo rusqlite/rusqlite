@@ -30,10 +30,10 @@ fn test_dummy_module() -> rusqlite::Result<()> {
         fn connect(
             _: &mut VTabConnection,
             aux: Option<&()>,
-            _module_name: &[u8],
-            _database_name: &[u8],
-            _table_name: &[u8],
-            _args: &[&[u8]],
+            _module_name: &str,
+            _database_name: &str,
+            _table_name: &str,
+            _args: &[&str],
         ) -> Result<(Cow<'static, CStr>, Self)> {
             debug_assert_eq!(aux, None);
             let vtab = Self {

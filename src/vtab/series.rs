@@ -63,14 +63,14 @@ unsafe impl VTab for SeriesTab {
     fn connect(
         db: &mut VTabConnection,
         aux: Option<&()>,
-        module_name: &[u8],
-        _database_name: &[u8],
-        table_name: &[u8],
-        _args: &[&[u8]],
+        module_name: &str,
+        _database_name: &str,
+        table_name: &str,
+        _args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         debug_assert_eq!(aux, None);
-        debug_assert_eq!(module_name, MODULE_NAME.to_bytes());
-        debug_assert_eq!(table_name, MODULE_NAME.to_bytes());
+        debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
+        debug_assert_eq!(Ok(table_name), MODULE_NAME.to_str());
         let vtab = Self {
             base: ffi::sqlite3_vtab::default(),
         };
