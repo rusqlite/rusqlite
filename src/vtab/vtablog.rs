@@ -1,7 +1,6 @@
 //! Port of C [vtablog](https://sqlite.org/src/file/ext/misc/vtablog.c)
 use std::borrow::Cow;
 use std::ffi::{CStr, CString, c_int};
-use std::marker::PhantomData;
 use std::str::FromStr as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -115,9 +114,9 @@ impl Drop for VTabLog {
 
 unsafe impl Send for VTabLog {}
 
-unsafe impl<'vtab> VTab<'vtab> for VTabLog {
+unsafe impl VTab for VTabLog {
     type Aux = ();
-    type Cursor = VTabLogCursor<'vtab>;
+    type Cursor = VTabLogCursor;
 
     fn connect(
         db: &mut VTabConnection,
@@ -164,7 +163,7 @@ unsafe impl<'vtab> VTab<'vtab> for VTabLog {
         Ok(true)
     }
 
-    fn open(&'vtab mut self) -> Result<Self::Cursor> {
+    fn open(&mut self) -> Result<Self::Cursor> {
         self.n_cursor += 1;
         println!(
             "VTabLog::open(tab={}, cursor={})",
@@ -174,12 +173,11 @@ unsafe impl<'vtab> VTab<'vtab> for VTabLog {
             base: ffi::sqlite3_vtab_cursor::default(),
             i_cursor: self.n_cursor,
             row_id: 0,
-            phantom: PhantomData,
         })
     }
 }
 
-impl CreateVTab<'_> for VTabLog {
+impl CreateVTab for VTabLog {
     const KIND: VTabKind = VTabKind::Default;
 
     fn create(
@@ -199,7 +197,7 @@ impl CreateVTab<'_> for VTabLog {
     }
 }
 
-impl UpdateVTab<'_> for VTabLog {
+impl UpdateVTab for VTabLog {
     fn delete(&mut self, arg: ValueRef<'_>) -> Result<()> {
         println!("VTabLog::delete({}, {arg:?})", self.i_inst);
         Ok(())
@@ -229,7 +227,7 @@ impl UpdateVTab<'_> for VTabLog {
     }
 }
 
-impl TransactionVTab<'_> for VTabLog {
+impl TransactionVTab for VTabLog {
     fn begin(&mut self) -> Result<()> {
         println!("VTabLog::begin({})", self.i_inst);
         Ok(())
@@ -253,23 +251,22 @@ impl TransactionVTab<'_> for VTabLog {
 
 /// A cursor for the Series virtual table
 #[repr(C)]
-struct VTabLogCursor<'vtab> {
+struct VTabLogCursor {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab_cursor,
     /// Cursor number
     i_cursor: usize,
     /// The rowid
     row_id: i64,
-    phantom: PhantomData<&'vtab VTabLog>,
 }
 
-impl VTabLogCursor<'_> {
+impl VTabLogCursor {
     fn vtab(&self) -> &VTabLog {
         unsafe { &*(self.base.pVtab as *const VTabLog) }
     }
 }
 
-impl Drop for VTabLogCursor<'_> {
+impl Drop for VTabLogCursor {
     fn drop(&mut self) {
         println!(
             "VTabLogCursor::drop(tab={}, cursor={})",
@@ -279,7 +276,7 @@ impl Drop for VTabLogCursor<'_> {
     }
 }
 
-unsafe impl VTabCursor for VTabLogCursor<'_> {
+unsafe impl VTabCursor for VTabLogCursor {
     fn filter(&mut self, idx_num: c_int, idx_str: Option<&CStr>, args: &Filters<'_>) -> Result<()> {
         println!(
             "VTabLogCursor::filter(tab={}, cursor={}, idx_num={idx_num}, idx_str={idx_str:?}, args={})",
