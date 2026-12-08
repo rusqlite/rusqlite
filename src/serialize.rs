@@ -119,7 +119,9 @@ impl Connection {
         Ok(if ptr.is_null() {
             ptr = unsafe { ffi::sqlite3_serialize(self.handle(), schema.as_ptr(), &raw mut sz, 0) };
             if ptr.is_null() {
-                return Err(unsafe { error_from_handle(self.handle(), ffi::SQLITE_NOMEM) });
+                return Err(unsafe {
+                    error_from_handle(self.handle(), ffi::sqlite3_errcode(self.handle()))
+                });
             }
             Data::Owned(OwnedData {
                 ptr: NonNull::new(ptr).unwrap(),
