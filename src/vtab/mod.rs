@@ -16,6 +16,7 @@ use std::ops::Deref;
 use std::panic::{RefUnwindSafe, catch_unwind};
 use std::ptr;
 use std::slice;
+use std::str::Utf8Error;
 
 use crate::ffi::{sqlite3_context, sqlite3_free, sqlite3_value};
 
@@ -285,10 +286,10 @@ pub unsafe trait VTab: Sized + Send {
     fn connect(
         db: &mut VTabConnection,
         aux: Option<&Self::Aux>,
-        module_name: &[u8],
-        database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)>;
 
     /// Determine the best way to access the virtual table.
@@ -319,10 +320,10 @@ pub trait CreateVTab: VTab {
     fn create(
         db: &mut VTabConnection,
         aux: Option<&Self::Aux>,
-        module_name: &[u8],
-        database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         Self::connect(db, aux, module_name, database_name, table_name, args)
     }
@@ -1145,8 +1146,8 @@ pub fn parse_boolean(s: &str) -> Option<bool> {
 }
 
 /// `<param_name>=['"`[]?<param_value>['"`]]?` => `(<param_name>, <param_value>)`
-pub fn parameter(c_slice: &[u8]) -> Result<(&str, Cow<'_, str>)> {
-    let arg = std::str::from_utf8(c_slice)?.trim();
+pub fn parameter(arg: &str) -> Result<(&str, Cow<'_, str>)> {
+    let arg = arg.trim();
     match arg.split_once('=') {
         Some((key, value)) => {
             let param = key.trim();
@@ -1170,11 +1171,10 @@ where
 {
     let aux = aux.cast::<T::Aux>();
     unsafe {
-        let args = from_raw_parts(argv, argc);
-        let vec = args
-            .iter()
-            .map(|&cs| CStr::from_ptr(cs).to_bytes()) // FIXME .to_str() -> Result<&str, Utf8Error>
-            .collect::<Vec<_>>();
+        let vec = match args(argv, argc) {
+            Ok(vec) => vec,
+            Err(e) => return to_sqlite_error(db, &e, err_msg),
+        };
         match catch_unwind(|| {
             let mut conn = VTabConnection(db);
             T::create(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..])
@@ -1197,6 +1197,16 @@ where
     }
 }
 
+fn args<'a>(argv: *const *const c_char, argc: c_int) -> Result<Vec<&'a str>> {
+    unsafe {
+        let args = from_raw_parts(argv, argc);
+        args.iter()
+            .map(|&cs| CStr::from_ptr(cs).to_str())
+            .collect::<std::result::Result<Vec<&'a str>, Utf8Error>>()
+            .map_err(Error::from)
+    }
+}
+
 unsafe extern "C" fn rust_connect<T>(
     db: *mut ffi::sqlite3,
     aux: *mut c_void,
@@ -1210,11 +1220,10 @@ where
 {
     let aux = aux.cast::<T::Aux>();
     unsafe {
-        let args = from_raw_parts(argv, argc);
-        let vec = args
-            .iter()
-            .map(|&cs| CStr::from_ptr(cs).to_bytes()) // FIXME .to_str() -> Result<&str, Utf8Error>
-            .collect::<Vec<_>>();
+        let vec = match args(argv, argc) {
+            Ok(vec) => vec,
+            Err(e) => return to_sqlite_error(db, &e, err_msg),
+        };
         match catch_unwind(|| {
             let mut conn = VTabConnection(db);
             T::connect(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..])
@@ -1654,11 +1663,11 @@ mod test {
     fn test_parse_parameters() {
         assert_eq!(
             Ok(("key", Cow::Borrowed("value"))),
-            super::parameter(b"key='value'")
+            super::parameter("key='value'")
         );
         assert_eq!(
             Ok(("key", Cow::Borrowed("foo=bar"))),
-            super::parameter(b"key='foo=bar'")
+            super::parameter("key='foo=bar'")
         );
     }
 
@@ -1703,10 +1712,10 @@ mod test {
             fn connect(
                 _db: &mut VTabConnection,
                 _aux: Option<&Self::Aux>,
-                _module_name: &[u8],
-                _database_name: &[u8],
-                _table_name: &[u8],
-                _args: &[&[u8]],
+                _module_name: &str,
+                _database_name: &str,
+                _table_name: &str,
+                _args: &[&str],
             ) -> Result<(Cow<'static, CStr>, Self)> {
                 Ok((
                     Cow::Borrowed(c"CREATE TABLE x(value BLOB)"),

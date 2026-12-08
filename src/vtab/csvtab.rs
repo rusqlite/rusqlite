@@ -94,13 +94,13 @@ unsafe impl VTab for CsvTab {
     fn connect(
         db: &mut VTabConnection,
         aux: Option<&()>,
-        module_name: &[u8],
-        _database_name: &[u8],
-        _table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        _database_name: &str,
+        _table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         debug_assert_eq!(aux, None);
-        debug_assert_eq!(module_name, MODULE_NAME.to_bytes());
+        debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
         if args.is_empty() {
             return Err(Error::ModuleError("no CSV file specified".to_owned()));
         }
@@ -116,8 +116,8 @@ unsafe impl VTab for CsvTab {
         let mut schema = None;
         let mut n_col = None;
 
-        for c_slice in args {
-            let (param, value) = super::parameter(c_slice)?;
+        for arg in args {
+            let (param, value) = super::parameter(arg)?;
             let value = value.as_ref();
             match param {
                 "filename" => {

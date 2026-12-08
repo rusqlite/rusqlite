@@ -80,14 +80,14 @@ unsafe impl<'vtab> VTab for ArrayTab<'vtab> {
     fn connect(
         _: &mut VTabConnection,
         aux: Option<&()>,
-        module_name: &[u8],
-        _database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        _database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         debug_assert_eq!(aux, None);
-        debug_assert_eq!(module_name, MODULE_NAME.to_bytes());
-        debug_assert_eq!(table_name, MODULE_NAME.to_bytes());
+        debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
+        debug_assert_eq!(Ok(table_name), MODULE_NAME.to_str());
         debug_assert_eq!(args.len(), 0);
         let vtab = Self {
             base: ffi::sqlite3_vtab::default(),

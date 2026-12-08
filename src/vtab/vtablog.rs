@@ -42,23 +42,23 @@ impl VTabLog {
     fn connect_create(
         db: &mut VTabConnection,
         aux: Option<&()>,
-        module_name: &[u8],
-        database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        database_name: &str,
+        table_name: &str,
+        args: &[&str],
         is_create: bool,
     ) -> Result<(Cow<'static, CStr>, Self)> {
         debug_assert_eq!(aux, None);
-        debug_assert_eq!(module_name, MODULE_NAME.to_bytes());
+        debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
         static N_INST: AtomicUsize = AtomicUsize::new(1);
         let i_inst = N_INST.fetch_add(1, Ordering::SeqCst);
         println!(
             "VTabLog::{}(tab={}, database_name={}, table_name={}, args={:?}):",
             if is_create { "create" } else { "connect" },
             i_inst,
-            str::from_utf8(database_name)?,
-            str::from_utf8(table_name)?,
-            args.iter().map(|b| str::from_utf8(b)).collect::<Vec<_>>(),
+            database_name,
+            table_name,
+            args.iter().collect::<Vec<_>>(),
         );
         let mut schema = None;
         let mut n_row = None;
@@ -121,10 +121,10 @@ unsafe impl VTab for VTabLog {
     fn connect(
         db: &mut VTabConnection,
         aux: Option<&Self::Aux>,
-        module_name: &[u8],
-        database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         Self::connect_create(db, aux, module_name, database_name, table_name, args, false)
     }
@@ -183,10 +183,10 @@ impl CreateVTab for VTabLog {
     fn create(
         db: &mut VTabConnection,
         aux: Option<&Self::Aux>,
-        module_name: &[u8],
-        database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         Self::connect_create(db, aux, module_name, database_name, table_name, args, true)
     }
