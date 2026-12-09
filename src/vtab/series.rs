@@ -160,7 +160,7 @@ unsafe impl VTab for SeriesTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<SeriesTabCursor> {
+    fn open(&self) -> Result<SeriesTabCursor> {
         Ok(SeriesTabCursor::default())
     }
 }

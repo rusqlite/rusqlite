@@ -1,5 +1,6 @@
 //! Port of C [vtablog](https://sqlite.org/src/file/ext/misc/vtablog.c)
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::ffi::{CStr, CString, c_int};
 use std::str::FromStr as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -35,7 +36,7 @@ struct VTabLog {
     /// Instance number for this vtablog table
     i_inst: usize,
     /// Number of cursors created
-    n_cursor: usize,
+    n_cursor: Cell<usize>,
 }
 
 impl VTabLog {
@@ -100,7 +101,7 @@ impl VTabLog {
             db: unsafe { db.handle() },
             n_row: n_row.unwrap_or(10),
             i_inst,
-            n_cursor: 0,
+            n_cursor: Cell::new(0),
         };
         Ok((Cow::Owned(schema.unwrap()), vtab))
     }
@@ -163,15 +164,16 @@ unsafe impl VTab for VTabLog {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<Self::Cursor<'_>> {
-        self.n_cursor += 1;
+    fn open(&self) -> Result<Self::Cursor<'_>> {
+        self.n_cursor.update(|i| i + 1);
         println!(
             "VTabLog::open(tab={}, cursor={})",
-            self.i_inst, self.n_cursor
+            self.i_inst,
+            self.n_cursor.get()
         );
         Ok(VTabLogCursor {
             base: ffi::sqlite3_vtab_cursor::default(),
-            i_cursor: self.n_cursor,
+            i_cursor: self.n_cursor.get(),
             row_id: 0,
         })
     }
