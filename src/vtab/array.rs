@@ -15,10 +15,16 @@
 //!     // Note: This should be done once (usually when opening the DB).
 //!     rusqlite::vtab::array::load_module(&db)?;
 //!     let v = [1i64, 2, 3, 4];
-//!     // Note: A `Rc<Vec<Value>>` must be used as the parameter.
+//!     // Note: A `Rc<Vec<Value>>` or a `Rc<Vec<i64>>` must be used as the parameter.
 //!     let values = Rc::new(v.iter().copied().map(Value::from).collect::<Vec<Value>>());
 //!     let mut stmt = db.prepare("SELECT value from rarray(?1);")?;
 //!     let rows = stmt.query_map([values], |row| row.get::<_, i64>(0))?;
+//!     for value in rows {
+//!         println!("{}", value?);
+//!     }
+//!     // No conversion to `Value` is needed for integers.
+//!     let ids = Rc::new(v.to_vec());
+//!     let rows = stmt.query_map([ids], |row| row.get::<_, i64>(0))?;
 //!     for value in rows {
 //!         println!("{}", value?);
 //!     }
@@ -41,6 +47,7 @@ use crate::{Connection, Result};
 // http://sqlite.org/bindptr.html
 
 const ARRAY_TYPE: &CStr = c"rarray";
+const INT_ARRAY_TYPE: &CStr = c"rarray_i64";
 const MODULE_NAME: &CStr = ARRAY_TYPE;
 
 /// Array parameter / pointer
@@ -50,6 +57,16 @@ impl ToSql for Array {
     #[inline]
     fn to_sql(&self) -> Result<ToSqlOutput<'_>> {
         Ok(ToSqlOutput::from_rc(self.clone(), ARRAY_TYPE))
+    }
+}
+
+/// Array of integers parameter / pointer: avoids converting to `Vec<Value>`.
+pub type IntArray = Rc<Vec<i64>>;
+
+impl ToSql for IntArray {
+    #[inline]
+    fn to_sql(&self) -> Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::from_rc(self.clone(), INT_ARRAY_TYPE))
     }
 }
 
@@ -146,14 +163,22 @@ struct ArrayTabCursor<'vtab> {
     /// The rowid
     row_id: i64,
     /// Pointer to the array of values ("pointer")
-    ptr: Option<&'vtab Vec<Value>>,
+    ptr: Option<ArrayRef<'vtab>>,
+}
+
+/// The kinds of array that can be bound as "pointer"
+#[derive(Clone, Copy)]
+enum ArrayRef<'a> {
+    Values(&'a Vec<Value>),
+    Ints(&'a Vec<i64>),
 }
 
 impl ArrayTabCursor<'_> {
     fn len(&self) -> i64 {
         match self.ptr {
-            Some(a) => a.len() as i64,
-            _ => 0,
+            Some(ArrayRef::Values(a)) => a.len() as i64,
+            Some(ArrayRef::Ints(a)) => a.len() as i64,
+            None => 0,
         }
     }
 }
@@ -165,7 +190,10 @@ unsafe impl VTabCursor for ArrayTabCursor<'_> {
         args: &Filters<'_>,
     ) -> Result<()> {
         if idx_num > 0 {
-            self.ptr = unsafe { args.get_pointer(0, ARRAY_TYPE) };
+            // sqlite3_value_pointer returns NULL when the pointer type differs
+            self.ptr = unsafe { args.get_pointer(0, ARRAY_TYPE) }
+                .map(ArrayRef::Values)
+                .or_else(|| unsafe { args.get_pointer(0, INT_ARRAY_TYPE) }.map(ArrayRef::Ints));
         } else {
             self.ptr = None;
         }
@@ -186,11 +214,11 @@ unsafe impl VTabCursor for ArrayTabCursor<'_> {
         match i {
             CARRAY_COLUMN_POINTER => Ok(()),
             _ => {
-                if let Some(array) = self.ptr {
-                    let value = &array[(self.row_id - 1) as usize];
-                    ctx.set_result(value)
-                } else {
-                    Ok(())
+                let idx = (self.row_id - 1) as usize;
+                match self.ptr {
+                    Some(ArrayRef::Values(array)) => ctx.set_result(&array[idx]),
+                    Some(ArrayRef::Ints(array)) => ctx.set_result(array[idx]),
+                    None => Ok(()),
                 }
             }
         }
@@ -232,6 +260,37 @@ mod test {
             assert_eq!(4, count);
         }
         assert_eq!(1, Rc::strong_count(&ptr));
+        Ok(())
+    }
+
+    #[test]
+    fn test_int_array_module() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        array::load_module(&db)?;
+
+        let ptr: array::IntArray = Rc::new(vec![3i64, 1, 4, 1, 5]);
+        {
+            let mut stmt = db.prepare("SELECT value from rarray(?1);")?;
+            let rows = stmt.query_map([&ptr], |row| row.get::<_, i64>(0))?;
+            assert_eq!(2, Rc::strong_count(&ptr));
+            let got = rows.collect::<Result<Vec<_>>>()?;
+            assert_eq!(vec![3, 1, 4, 1, 5], got);
+        }
+        assert_eq!(1, Rc::strong_count(&ptr));
+
+        db.execute_batch(
+            "CREATE TABLE t(id INTEGER PRIMARY KEY); INSERT INTO t VALUES (1),(2),(3),(4),(5);",
+        )?;
+        let n: i64 = db.query_row(
+            "SELECT count(*) FROM t WHERE id IN rarray(?1)",
+            [&ptr],
+            |r| r.get(0),
+        )?;
+        assert_eq!(4, n);
+
+        let empty: array::IntArray = Rc::new(vec![]);
+        let n: i64 = db.query_row("SELECT count(*) FROM rarray(?1)", [&empty], |r| r.get(0))?;
+        assert_eq!(0, n);
         Ok(())
     }
 }
