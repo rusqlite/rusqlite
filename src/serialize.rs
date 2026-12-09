@@ -117,7 +117,9 @@ impl Connection {
         Ok(if ptr.is_null() {
             ptr = unsafe { ffi::sqlite3_serialize(self.handle(), schema.as_ptr(), &raw mut sz, 0) };
             if ptr.is_null() {
-                return Err(unsafe { error_from_handle(self.handle(), ffi::SQLITE_NOMEM) });
+                return Err(unsafe {
+                    error_from_handle(self.handle(), ffi::sqlite3_errcode(self.handle()))
+                });
             }
             Data::Owned(OwnedData {
                 ptr: NonNull::new(ptr).unwrap(),
@@ -151,7 +153,7 @@ impl Connection {
             Error::SqliteFailure(
                 ffi::Error {
                     code: ffi::ErrorCode::CannotOpen,
-                    extended_code: ffi::SQLITE_IOERR,
+                    extended_code: ffi::SQLITE_IOERR.try_into().unwrap(),
                 },
                 Some(format!("{e}")),
             )
@@ -261,10 +263,10 @@ mod test {
             Error::SqliteFailure(
                 ffi::Error {
                     code: ffi::ErrorCode::CannotOpen,
-                    extended_code: ffi::SQLITE_IOERR,
+                    extended_code,
                 },
                 Some(_),
-            )
+            ) if extended_code == ffi::SQLITE_IOERR.try_into().unwrap()
         );
         Ok(())
     }

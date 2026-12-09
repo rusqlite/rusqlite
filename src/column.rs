@@ -156,7 +156,7 @@ impl Statement<'_> {
     /// sure that current statement has already been stepped once before
     /// calling this method.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return an `Error::InvalidColumnName` when there is no column with
     /// the specified `name`.

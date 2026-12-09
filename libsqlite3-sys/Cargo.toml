@@ -18,8 +18,10 @@ default = ["min_sqlite_version_3_45_3"]
 # Use bundled SQLite sources (instead of the one provided by your OS / distribution)
 bundled = ["cc", "bundled_bindings"]
 bundled-windows = ["cc", "bundled_bindings"]
+# On wasm32-unknown-unknown builds link SQLite through sqlite-wasm-rs
+bundled-wasm = ["dep:sqlite-wasm-rs"]
 # Use bundled SQLCipher sources
-bundled-sqlcipher = ["bundled", "dep:sqlcipher-src"]
+bundled-sqlcipher = ["bundled", "dep:sqlcipher-src", "sqlite-wasm-rs?/sqlcipher"]
 bundled-sqlcipher-vendored-openssl = [
     "bundled-sqlcipher",
     "openssl-sys/vendored",
@@ -45,9 +47,13 @@ session = ["preupdate_hook", "buildtime_bindgen"]
 in_gecko = []
 with-asan = []
 wasm32-wasi-vfs = []
+wasm-bindgen = ["bundled-wasm", "sqlite-wasm-rs?/wasm-bindgen"]
 
 [dependencies]
 openssl-sys = { version = "0.9.103", optional = true }
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+sqlite-wasm-rs = { version = ">=0.7.0, <0.8.0", default-features = false, optional = true }
 
 [build-dependencies]
 bindgen = { version = "0.73", optional = true, default-features = false, features = [
@@ -55,7 +61,7 @@ bindgen = { version = "0.73", optional = true, default-features = false, feature
 ] }
 pkg-config = { version = "0.3.19", optional = true }
 cc = { version = "1.2.27", optional = true }
-sqlcipher-src = { version = "=420.0.0", optional = true }
+sqlcipher-src = { version = "=421.0.0", optional = true }
 vcpkg = { version = "0.2.15", optional = true }
 # for loadable_extension:
 prettyplease = { version = "0.3.0", optional = true }

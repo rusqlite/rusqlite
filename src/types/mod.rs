@@ -83,6 +83,7 @@ pub use self::value_ref::ValueRef;
 use std::fmt;
 
 mod assign;
+#[deprecated(note = "use jiff or time instead", since = "0.44.0")]
 #[cfg(feature = "chrono")]
 mod chrono;
 mod from_sql;

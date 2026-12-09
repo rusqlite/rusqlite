@@ -434,7 +434,7 @@ impl Error {
     #[inline]
     #[must_use]
     pub fn sqlite_extended_error_code(&self) -> Option<c_int> {
-        self.sqlite_error().map(|error| error.extended_code)
+        self.sqlite_error().map(|error| error.extended_code.into())
     }
 }
 
@@ -540,7 +540,7 @@ pub unsafe fn to_sqlite_error(
             if let Some(s) = s {
                 unsafe { *err_msg = alloc(db, s).unwrap_or_default() };
             }
-            err.extended_code
+            err.extended_code.into()
         }
         err => {
             unsafe { *err_msg = alloc(db, err).unwrap_or_default() };

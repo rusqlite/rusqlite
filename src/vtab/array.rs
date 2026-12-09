@@ -70,29 +70,32 @@ const CARRAY_COLUMN_POINTER: c_int = 1;
 
 /// An instance of the Array virtual table
 #[repr(C)]
-struct ArrayTab {
+struct ArrayTab<'vtab> {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab,
+    phantom: PhantomData<&'vtab VTabConnection>,
 }
+unsafe impl Send for ArrayTab<'_> {}
 
-unsafe impl<'vtab> VTab<'vtab> for ArrayTab {
+unsafe impl<'vtab> VTab for ArrayTab<'vtab> {
     type Aux = ();
     type Cursor = ArrayTabCursor<'vtab>;
 
     fn connect(
         _: &mut VTabConnection,
         aux: Option<&()>,
-        module_name: &[u8],
-        _database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        _database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         debug_assert_eq!(aux, None);
-        debug_assert_eq!(module_name, MODULE_NAME.to_bytes());
-        debug_assert_eq!(table_name, MODULE_NAME.to_bytes());
+        debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
+        debug_assert_eq!(Ok(table_name), MODULE_NAME.to_str());
         debug_assert_eq!(args.len(), 0);
         let vtab = Self {
             base: ffi::sqlite3_vtab::default(),
+            phantom: PhantomData,
         };
         Ok((Cow::Borrowed(c"CREATE TABLE x(value,pointer hidden)"), vtab))
     }
@@ -133,7 +136,7 @@ unsafe impl<'vtab> VTab<'vtab> for ArrayTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<ArrayTabCursor<'_>> {
+    fn open(&mut self) -> Result<ArrayTabCursor<'vtab>> {
         Ok(ArrayTabCursor::default())
     }
 }
@@ -148,7 +151,6 @@ struct ArrayTabCursor<'vtab> {
     row_id: i64,
     /// Pointer to the array of values ("pointer")
     ptr: Option<&'vtab Vec<Value>>,
-    phantom: PhantomData<&'vtab ArrayTab>,
 }
 
 impl ArrayTabCursor<'_> {

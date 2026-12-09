@@ -57,18 +57,7 @@
 pub use fallible_iterator;
 pub use fallible_streaming_iterator;
 
-#[cfg(not(all(
-    target_family = "wasm",
-    target_os = "unknown",
-    any(test, feature = "ffi-sqlite-wasm-rs")
-)))]
 pub use libsqlite3_sys as ffi;
-#[cfg(all(
-    target_family = "wasm",
-    target_os = "unknown",
-    any(test, feature = "ffi-sqlite-wasm-rs")
-))]
-pub use sqlite_wasm_rs as ffi;
 
 use std::cell::RefCell;
 use std::default::Default;
@@ -404,7 +393,7 @@ impl Connection {
     /// when compiling SQLite -- rather than let it vary, we choose `NO_MUTEX`
     /// because it's a fairly clearly the best choice for users of this library.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `path` cannot be converted to a C-compatible string
     /// or if the underlying SQLite open call fails.
@@ -427,7 +416,7 @@ impl Connection {
 
     /// Open a new connection to an in-memory SQLite database.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite open call fails.
     #[inline]
@@ -441,7 +430,7 @@ impl Connection {
     /// [Database Connection](http://www.sqlite.org/c3ref/open.html) for a description of valid
     /// flag combinations.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `path` cannot be converted to a C-compatible
     /// string or if the underlying SQLite open call fails.
@@ -462,7 +451,7 @@ impl Connection {
     /// [Database Connection](http://www.sqlite.org/c3ref/open.html) for a description of valid
     /// flag combinations.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if either `path` or `vfs` cannot be converted to a
     /// C-compatible string or if the underlying SQLite open call fails.
@@ -487,7 +476,7 @@ impl Connection {
     /// [Database Connection](http://www.sqlite.org/c3ref/open.html) for a description of valid
     /// flag combinations.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite open call fails.
     #[inline]
@@ -501,7 +490,7 @@ impl Connection {
     /// [Database Connection](http://www.sqlite.org/c3ref/open.html) for a description of valid
     /// flag combinations.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `vfs` cannot be converted to a C-compatible
     /// string or if the underlying SQLite open call fails.
@@ -527,7 +516,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
@@ -600,7 +589,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
@@ -662,7 +651,7 @@ impl Connection {
     /// query truly is optional, you can call `.optional()` on the result of
     /// this to get a `Result<Option<T>>`.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
@@ -687,7 +676,7 @@ impl Connection {
     /// this to get a `Result<Option<T>>` (requires that the trait
     /// `rusqlite::OptionalExtension` is imported).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     pub fn query_one<T, P, F>(&self, sql: &str, params: P, f: F) -> Result<T>
@@ -729,7 +718,7 @@ impl Connection {
     /// If the query returns more than one row, all rows except the first are
     /// ignored.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
@@ -760,7 +749,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
@@ -771,7 +760,7 @@ impl Connection {
 
     /// Prepare a SQL statement for execution.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails or if `sql` is empty or comment only.
@@ -798,7 +787,7 @@ impl Connection {
     /// `Connection` except that on failure, it returns an error and the
     /// connection itself (presumably so closing can be attempted again).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     #[cfg_attr(
@@ -837,7 +826,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     ///
@@ -875,7 +864,7 @@ impl Connection {
     ///
     /// See [`Connection::load_extension_enable`] for an example.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     #[cfg(feature = "load_extension")]
@@ -907,7 +896,7 @@ impl Connection {
     /// }
     /// ```
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
     ///
@@ -1529,10 +1518,10 @@ mod test {
             Err(Error::SqliteFailure(
                 ffi::Error {
                     code: ErrorCode::CannotOpen,
-                    extended_code: ffi::SQLITE_CANTOPEN,
+                    extended_code,
                 },
                 Some(msg)
-            )) if msg.contains(filename)
+            )) if msg.contains(filename) && extended_code == ffi::SQLITE_CANTOPEN.try_into().unwrap()
         );
     }
 
@@ -1955,10 +1944,10 @@ mod test {
             Error::SqliteFailure(
                 ffi::Error {
                     code: ErrorCode::ConstraintViolation,
-                    extended_code: ffi::SQLITE_CONSTRAINT_NOTNULL
+                    extended_code,
                 },
                 _
-            )
+            ) if extended_code == ffi::SQLITE_CONSTRAINT_NOTNULL.try_into().unwrap()
         );
         Ok(())
     }
@@ -2482,10 +2471,10 @@ mod test {
             Err(Error::SqliteFailure(
                 ffi::Error {
                     code: ErrorCode::NotFound,
-                    extended_code: ffi::SQLITE_NOTFOUND,
+                    extended_code,
                 },
                 None
-            ))
+            )) if extended_code == ffi::SQLITE_NOTFOUND.try_into().unwrap()
         );
 
         let mut size = 32768;

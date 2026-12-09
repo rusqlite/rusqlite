@@ -2,6 +2,7 @@ use core::error;
 use core::ffi::CStr;
 use core::ffi::c_int;
 use core::fmt;
+use core::num::NonZeroI32;
 
 /// Error Codes
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +61,7 @@ pub enum ErrorCode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Error {
     pub code: ErrorCode,
-    pub extended_code: c_int,
+    pub extended_code: NonZeroI32,
 }
 
 impl Error {
@@ -95,7 +96,7 @@ impl Error {
 
         Self {
             code,
-            extended_code: result_code,
+            extended_code: NonZeroI32::new(result_code).expect("Non-zero error code"),
         }
     }
 }
@@ -106,14 +107,14 @@ impl fmt::Display for Error {
             f,
             "Error code {}: {}",
             self.extended_code,
-            code_to_str(self.extended_code)
+            code_to_str(self.extended_code.into())
         )
     }
 }
 
 impl error::Error for Error {
     fn description(&self) -> &str {
-        code_to_str(self.extended_code)
+        code_to_str(self.extended_code.into())
     }
 }
 
@@ -187,7 +188,7 @@ mod test {
                 err,
                 Error {
                     code: rust_code,
-                    extended_code: sqlite_code
+                    extended_code: sqlite_code.try_into().unwrap()
                 }
             );
             let s = format!("{err}");

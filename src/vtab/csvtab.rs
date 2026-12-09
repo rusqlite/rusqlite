@@ -24,7 +24,6 @@
 use std::borrow::Cow;
 use std::ffi::{CStr, CString, c_int};
 use std::fs::File;
-use std::marker::PhantomData;
 use std::path::Path;
 use std::str;
 
@@ -68,6 +67,7 @@ struct CsvTab {
     /// Offset to start of data
     offset_first_row: csv::Position,
 }
+unsafe impl Send for CsvTab {}
 
 impl CsvTab {
     fn reader(&self) -> Result<csv::Reader<File>, csv::Error> {
@@ -87,20 +87,20 @@ impl CsvTab {
     }
 }
 
-unsafe impl<'vtab> VTab<'vtab> for CsvTab {
+unsafe impl VTab for CsvTab {
     type Aux = ();
-    type Cursor = CsvTabCursor<'vtab>;
+    type Cursor = CsvTabCursor;
 
     fn connect(
         db: &mut VTabConnection,
         aux: Option<&()>,
-        module_name: &[u8],
-        _database_name: &[u8],
-        _table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        _database_name: &str,
+        _table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         debug_assert_eq!(aux, None);
-        debug_assert_eq!(module_name, MODULE_NAME.to_bytes());
+        debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
         if args.is_empty() {
             return Err(Error::ModuleError("no CSV file specified".to_owned()));
         }
@@ -116,8 +116,8 @@ unsafe impl<'vtab> VTab<'vtab> for CsvTab {
         let mut schema = None;
         let mut n_col = None;
 
-        for c_slice in args {
-            let (param, value) = super::parameter(c_slice)?;
+        for arg in args {
+            let (param, value) = super::parameter(arg)?;
             let value = value.as_ref();
             match param {
                 "filename" => {
@@ -247,18 +247,18 @@ unsafe impl<'vtab> VTab<'vtab> for CsvTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<CsvTabCursor<'_>> {
+    fn open(&mut self) -> Result<CsvTabCursor> {
         Ok(CsvTabCursor::new(self.reader()?))
     }
 }
 
-impl CreateVTab<'_> for CsvTab {
+impl CreateVTab for CsvTab {
     const KIND: VTabKind = VTabKind::Default;
 }
 
 /// A cursor for the CSV virtual table
 #[repr(C)]
-struct CsvTabCursor<'vtab> {
+struct CsvTabCursor {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab_cursor,
     /// The CSV reader object
@@ -268,18 +268,16 @@ struct CsvTabCursor<'vtab> {
     /// Values of the current row
     cols: csv::StringRecord,
     eof: bool,
-    phantom: PhantomData<&'vtab CsvTab>,
 }
 
-impl CsvTabCursor<'_> {
-    fn new<'vtab>(reader: csv::Reader<File>) -> CsvTabCursor<'vtab> {
+impl CsvTabCursor {
+    fn new(reader: csv::Reader<File>) -> CsvTabCursor {
         CsvTabCursor {
             base: ffi::sqlite3_vtab_cursor::default(),
             reader,
             row_number: 0,
             cols: csv::StringRecord::new(),
             eof: false,
-            phantom: PhantomData,
         }
     }
 
@@ -289,7 +287,7 @@ impl CsvTabCursor<'_> {
     }
 }
 
-unsafe impl VTabCursor for CsvTabCursor<'_> {
+unsafe impl VTabCursor for CsvTabCursor {
     // Only a full table scan is supported.  So `filter` simply rewinds to
     // the beginning.
     fn filter(

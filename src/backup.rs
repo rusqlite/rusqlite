@@ -57,7 +57,7 @@ impl Connection {
     /// to sleep periodically during the backup or to back up to an
     /// already-open database connection), see the `backup` module.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the destination path cannot be opened
     /// or if the backup fails.
@@ -95,7 +95,7 @@ impl Connection {
     /// to sleep periodically during the restore or to restore from an
     /// already-open database connection), see the `backup` module.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the destination path cannot be opened
     /// or if the restore fails.
@@ -186,7 +186,7 @@ impl Backup<'_, '_> {
     /// API calls on the destination of a backup while the backup is taking
     /// place.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying `sqlite3_backup_init` call returns
     /// `NULL`.
@@ -200,7 +200,7 @@ impl Backup<'_, '_> {
     /// that `to` is a `&mut` - this is because SQLite forbids any API calls on
     /// the destination of a backup while the backup is taking place.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying `sqlite3_backup_init` call returns
     /// `NULL`.
@@ -255,7 +255,7 @@ impl Backup<'_, '_> {
     /// [`run_to_completion`](Backup::run_to_completion) for a better
     /// alternative).
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if the underlying `sqlite3_backup_step` call returns
     /// an error code other than `DONE`, `OK`, `BUSY`, or `LOCKED`. `BUSY` and
@@ -287,7 +287,7 @@ impl Backup<'_, '_> {
     /// not change if the step returns `Busy` or `Locked` even though the
     /// backup is still running.
     ///
-    /// # Failure
+    /// # Errors
     ///
     /// Will return `Err` if any of the calls to [`step`](Backup::step) return
     /// `Err`.

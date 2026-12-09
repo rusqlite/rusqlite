@@ -3,6 +3,13 @@
 // force linking to openssl
 #[cfg(feature = "bundled-sqlcipher-vendored-openssl")]
 extern crate openssl_sys;
+// force linking to sqlite-wasm-rs
+#[cfg(all(
+    target_family = "wasm",
+    target_os = "unknown",
+    feature = "bundled-wasm"
+))]
+extern crate sqlite_wasm_rs;
 
 pub use self::error::*;
 

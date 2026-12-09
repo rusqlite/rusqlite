@@ -13,8 +13,10 @@ use std::borrow::Cow::{self, Borrowed, Owned};
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
 use std::ops::Deref;
+use std::panic::{RefUnwindSafe, catch_unwind};
 use std::ptr;
 use std::slice;
+use std::str::Utf8Error;
 
 use crate::ffi::{sqlite3_context, sqlite3_free, sqlite3_value};
 
@@ -81,9 +83,9 @@ pub enum VTabKind {
 ///
 /// (See [SQLite doc](https://sqlite.org/c3ref/module.html))
 #[repr(transparent)]
-pub struct Module<'vtab, T: VTab<'vtab>> {
+pub struct Module<T: VTab> {
     base: ffi::sqlite3_module,
-    phantom: PhantomData<&'vtab T>,
+    phantom: PhantomData<T>,
 }
 
 union ModuleZeroHack {
@@ -101,7 +103,7 @@ const ZERO_MODULE: ffi::sqlite3_module = unsafe {
     .module
 };
 
-impl<'vtab, T: VTab<'vtab>> Module<'vtab, T> {
+impl<T: VTab> Module<T> {
     /// Create an eponymous only virtual table implementation.
     ///
     /// Step 2 of [Creating New Virtual Table Implementations](https://sqlite.org/vtab.html#creating_new_virtual_table_implementations).
@@ -133,7 +135,7 @@ impl<'vtab, T: VTab<'vtab>> Module<'vtab, T> {
                 xRename: None,
                 ..ZERO_MODULE
             },
-            phantom: PhantomData::<&'vtab T>,
+            phantom: PhantomData::<T>,
         }
     }
 
@@ -143,7 +145,7 @@ impl<'vtab, T: VTab<'vtab>> Module<'vtab, T> {
     #[must_use]
     pub const fn read_only_module() -> Self
     where
-        T: CreateVTab<'vtab>,
+        T: CreateVTab,
     {
         let mut module = Self::eponymous_only_module();
         match T::KIND {
@@ -171,7 +173,7 @@ impl<'vtab, T: VTab<'vtab>> Module<'vtab, T> {
     #[must_use]
     pub const fn update_module() -> Self
     where
-        T: UpdateVTab<'vtab>,
+        T: UpdateVTab,
     {
         let mut module = Self::read_only_module();
         module.base.xUpdate = Some(rust_update::<T>);
@@ -184,7 +186,7 @@ impl<'vtab, T: VTab<'vtab>> Module<'vtab, T> {
     #[must_use]
     pub const fn update_module_with_tx() -> Self
     where
-        T: TransactionVTab<'vtab>,
+        T: TransactionVTab,
     {
         let mut module = Self::update_module();
         module.base.xBegin = Some(rust_begin::<T>);
@@ -205,7 +207,7 @@ impl<'vtab, T: VTab<'vtab>> Module<'vtab, T> {
     #[must_use]
     pub const fn without_sync(mut self) -> Self
     where
-        T: TransactionVTab<'vtab>,
+        T: TransactionVTab,
     {
         self.base.xSync = None;
         self
@@ -259,7 +261,7 @@ impl VTabConnection {
 /// # Safety
 ///
 /// The first item in a struct implementing `VTab` must be
-/// `rusqlite::sqlite3_vtab`, and the struct must be `#[repr(C)]`.
+/// [`crate::vtab::sqlite3_vtab`], and the struct must be `#[repr(C)]`.
 ///
 /// ```rust,ignore
 /// #[repr(C)]
@@ -271,9 +273,9 @@ impl VTabConnection {
 /// ```
 ///
 /// (See [SQLite doc](https://sqlite.org/c3ref/vtab.html))
-pub unsafe trait VTab<'vtab>: Sized {
+pub unsafe trait VTab: Sized + Send {
     /// Client data passed to [`Connection::create_module`].
-    type Aux: Send + Sync + 'static;
+    type Aux: Send + Sync + 'static + RefUnwindSafe;
     /// Specific cursor implementation
     type Cursor: VTabCursor;
 
@@ -283,10 +285,10 @@ pub unsafe trait VTab<'vtab>: Sized {
     fn connect(
         db: &mut VTabConnection,
         aux: Option<&Self::Aux>,
-        module_name: &[u8],
-        database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)>;
 
     /// Determine the best way to access the virtual table.
@@ -296,13 +298,13 @@ pub unsafe trait VTab<'vtab>: Sized {
 
     /// Create a new cursor used for accessing a virtual table.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xopen_method))
-    fn open(&'vtab mut self) -> Result<Self::Cursor>;
+    fn open(&mut self) -> Result<Self::Cursor>;
 }
 
 /// Read-only virtual table instance trait.
 ///
 /// (See [SQLite doc](https://sqlite.org/c3ref/vtab.html))
-pub trait CreateVTab<'vtab>: VTab<'vtab> {
+pub trait CreateVTab: VTab {
     /// For [`EponymousOnly`](VTabKind::EponymousOnly),
     /// [`create`](CreateVTab::create) and [`destroy`](CreateVTab::destroy) are
     /// not called
@@ -317,10 +319,10 @@ pub trait CreateVTab<'vtab>: VTab<'vtab> {
     fn create(
         db: &mut VTabConnection,
         aux: Option<&Self::Aux>,
-        module_name: &[u8],
-        database_name: &[u8],
-        table_name: &[u8],
-        args: &[&[u8]],
+        module_name: &str,
+        database_name: &str,
+        table_name: &str,
+        args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         Self::connect(db, aux, module_name, database_name, table_name, args)
     }
@@ -338,7 +340,7 @@ pub trait CreateVTab<'vtab>: VTab<'vtab> {
 /// Writable virtual table instance trait.
 ///
 /// (See [SQLite doc](https://sqlite.org/vtab.html#xupdate))
-pub trait UpdateVTab<'vtab>: CreateVTab<'vtab> {
+pub trait UpdateVTab: CreateVTab {
     /// Delete rowid or PK
     fn delete(&mut self, arg: ValueRef<'_>) -> Result<()>;
     /// Insert: `args[0] == NULL: old rowid or PK, args[1]: new rowid or PK,
@@ -355,7 +357,7 @@ pub trait UpdateVTab<'vtab>: CreateVTab<'vtab> {
 /// Writable virtual table instance with transaction support trait.
 ///
 /// See [SQLite doc](https://sqlite.org/vtab.html#the_xbegin_method)
-pub trait TransactionVTab<'vtab>: UpdateVTab<'vtab> {
+pub trait TransactionVTab: UpdateVTab {
     /// Start a new transaction
     fn begin(&mut self) -> Result<()> {
         Ok(())
@@ -485,8 +487,14 @@ impl IndexInfo {
     }
 
     /// Information about what parameters to pass to [`VTabCursor::filter`].
+    ///
+    /// # Panics
+    ///
+    /// Will panic if `constraint_idx` is greater than or equal to
+    /// [`crate::ffi::sqlite3_index_info::nConstraint`].
     #[inline]
     pub fn constraint_usage(&mut self, constraint_idx: usize) -> IndexConstraintUsage<'_> {
+        self.check_constraint_index(constraint_idx).unwrap();
         let constraint_usages =
             unsafe { from_raw_parts_mut((*self.0).aConstraintUsage, (*self.0).nConstraint) };
         IndexConstraintUsage(&mut constraint_usages[constraint_idx])
@@ -864,7 +872,13 @@ impl<'a> Deref for Filters<'a> {
 }
 impl Filters<'_> {
     /// Find all elements on the right-hand side of an IN constraint
+    ///
+    /// # Panics
+    ///
+    /// Will panic if `idx` is greater than or equal to
+    /// [`self.len()`](crate::types::Values::len).
     pub fn in_values(&self, idx: usize) -> Result<InValues<'_>> {
+        assert!(idx < self.len());
         let list = self.args[idx];
         Ok(InValues {
             list,
@@ -951,9 +965,15 @@ impl Updates<'_> {
     /// Returns `true` if and only
     /// - if the column corresponding to `idx` is unchanged by the UPDATE operation that the [`UpdateVTab::update`] method call was invoked to implement
     /// - and if and the prior [`VTabCursor::column`] method call that was invoked to extract the value for that column returned without setting a result.
+    ///
+    /// # Panics
+    ///
+    /// Will panic if `idx` is greater than or equal to
+    /// [`self.len()`](crate::types::Values::len).
     #[inline]
     #[must_use]
     pub fn no_change(&self, idx: usize) -> bool {
+        assert!(idx < self.values.len());
         unsafe { ffi::sqlite3_value_nochange(self.values.args[idx]) != 0 }
     }
 
@@ -1001,10 +1021,10 @@ impl Connection {
     /// Step 3 of [Creating New Virtual Table
     /// Implementations](https://sqlite.org/vtab.html#creating_new_virtual_table_implementations).
     #[inline]
-    pub fn create_module<'vtab, T: VTab<'vtab>, M: Name>(
+    pub fn create_module<T: VTab, M: Name>(
         &self,
         module_name: M,
-        module: &'static Module<'vtab, T>,
+        module: &'static Module<T>,
         aux: Option<T::Aux>,
     ) -> Result<()> {
         self.db.borrow_mut().create_module(module_name, module, aux)
@@ -1012,10 +1032,10 @@ impl Connection {
 }
 
 impl InnerConnection {
-    fn create_module<'vtab, T: VTab<'vtab>, M: Name>(
+    fn create_module<T: VTab, M: Name>(
         &mut self,
         module_name: M,
-        module: &'static Module<'vtab, T>,
+        module: &'static Module<T>,
         aux: Option<T::Aux>,
     ) -> Result<()> {
         use crate::version;
@@ -1124,8 +1144,8 @@ pub fn parse_boolean(s: &str) -> Option<bool> {
 }
 
 /// `<param_name>=['"`[]?<param_value>['"`]]?` => `(<param_name>, <param_value>)`
-pub fn parameter(c_slice: &[u8]) -> Result<(&str, Cow<'_, str>)> {
-    let arg = std::str::from_utf8(c_slice)?.trim();
+pub fn parameter(arg: &str) -> Result<(&str, Cow<'_, str>)> {
+    let arg = arg.trim();
     match arg.split_once('=') {
         Some((key, value)) => {
             let param = key.trim();
@@ -1136,7 +1156,7 @@ pub fn parameter(c_slice: &[u8]) -> Result<(&str, Cow<'_, str>)> {
     }
 }
 
-unsafe extern "C" fn rust_create<'vtab, T>(
+unsafe extern "C" fn rust_create<T>(
     db: *mut ffi::sqlite3,
     aux: *mut c_void,
     argc: c_int,
@@ -1145,17 +1165,20 @@ unsafe extern "C" fn rust_create<'vtab, T>(
     err_msg: *mut *mut c_char,
 ) -> c_int
 where
-    T: CreateVTab<'vtab>,
+    T: CreateVTab,
 {
-    let mut conn = VTabConnection(db);
     let aux = aux.cast::<T::Aux>();
     unsafe {
-        let args = from_raw_parts(argv, argc);
-        let vec = args
-            .iter()
-            .map(|&cs| CStr::from_ptr(cs).to_bytes()) // FIXME .to_str() -> Result<&str, Utf8Error>
-            .collect::<Vec<_>>();
-        match T::create(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..]) {
+        let vec = match args(argv, argc) {
+            Ok(vec) => vec,
+            Err(e) => return to_sqlite_error(db, &e, err_msg),
+        };
+        match catch_unwind(|| {
+            let mut conn = VTabConnection(db);
+            T::create(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..])
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic))
+        {
             Ok((sql, vtab)) => {
                 let rc = ffi::sqlite3_declare_vtab(db, sql.as_ptr());
                 if rc == ffi::SQLITE_OK {
@@ -1172,7 +1195,17 @@ where
     }
 }
 
-unsafe extern "C" fn rust_connect<'vtab, T>(
+fn args<'a>(argv: *const *const c_char, argc: c_int) -> Result<Vec<&'a str>> {
+    unsafe {
+        let args = from_raw_parts(argv, argc);
+        args.iter()
+            .map(|&cs| CStr::from_ptr(cs).to_str())
+            .collect::<std::result::Result<Vec<&'a str>, Utf8Error>>()
+            .map_err(Error::from)
+    }
+}
+
+unsafe extern "C" fn rust_connect<T>(
     db: *mut ffi::sqlite3,
     aux: *mut c_void,
     argc: c_int,
@@ -1181,17 +1214,20 @@ unsafe extern "C" fn rust_connect<'vtab, T>(
     err_msg: *mut *mut c_char,
 ) -> c_int
 where
-    T: VTab<'vtab>,
+    T: VTab,
 {
-    let mut conn = VTabConnection(db);
     let aux = aux.cast::<T::Aux>();
     unsafe {
-        let args = from_raw_parts(argv, argc);
-        let vec = args
-            .iter()
-            .map(|&cs| CStr::from_ptr(cs).to_bytes()) // FIXME .to_str() -> Result<&str, Utf8Error>
-            .collect::<Vec<_>>();
-        match T::connect(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..]) {
+        let vec = match args(argv, argc) {
+            Ok(vec) => vec,
+            Err(e) => return to_sqlite_error(db, &e, err_msg),
+        };
+        match catch_unwind(|| {
+            let mut conn = VTabConnection(db);
+            T::connect(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..])
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic))
+        {
             Ok((sql, vtab)) => {
                 let rc = ffi::sqlite3_declare_vtab(db, sql.as_ptr());
                 if rc == ffi::SQLITE_OK {
@@ -1208,17 +1244,21 @@ where
     }
 }
 
-unsafe extern "C" fn rust_best_index<'vtab, T>(
+unsafe extern "C" fn rust_best_index<T>(
     vtab: *mut sqlite3_vtab,
     info: *mut ffi::sqlite3_index_info,
 ) -> c_int
 where
-    T: VTab<'vtab>,
+    T: VTab,
 {
-    let vt = vtab.cast::<T>();
-    let mut idx_info = IndexInfo(info);
     unsafe {
-        match (*vt).best_index(&mut idx_info) {
+        match catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            let mut idx_info = IndexInfo(info);
+            (*vt).best_index(&mut idx_info)
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic))
+        {
             Ok(true) => ffi::SQLITE_OK,
             Ok(false) => ffi::SQLITE_CONSTRAINT,
             err => vtab_error(vtab, err),
@@ -1226,9 +1266,9 @@ where
     }
 }
 
-unsafe extern "C" fn rust_disconnect<'vtab, T>(vtab: *mut sqlite3_vtab) -> c_int
+unsafe extern "C" fn rust_disconnect<T>(vtab: *mut sqlite3_vtab) -> c_int
 where
-    T: VTab<'vtab>,
+    T: VTab,
 {
     if vtab.is_null() {
         return ffi::SQLITE_OK;
@@ -1238,17 +1278,22 @@ where
     ffi::SQLITE_OK
 }
 
-unsafe extern "C" fn rust_destroy<'vtab, T>(vtab: *mut sqlite3_vtab) -> c_int
+unsafe extern "C" fn rust_destroy<T>(vtab: *mut sqlite3_vtab) -> c_int
 where
-    T: CreateVTab<'vtab>,
+    T: CreateVTab,
 {
     if vtab.is_null() {
         return ffi::SQLITE_OK;
     }
-    let vt = vtab.cast::<T>();
     unsafe {
-        match (*vt).destroy() {
+        match catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).destroy()
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic))
+        {
             Ok(()) => {
+                let vt = vtab.cast::<T>();
                 drop(Box::from_raw(vt));
                 ffi::SQLITE_OK
             }
@@ -1257,16 +1302,20 @@ where
     }
 }
 
-unsafe extern "C" fn rust_open<'vtab, T>(
+unsafe extern "C" fn rust_open<T>(
     vtab: *mut sqlite3_vtab,
     pp_cursor: *mut *mut sqlite3_vtab_cursor,
 ) -> c_int
 where
-    T: VTab<'vtab> + 'vtab,
+    T: VTab,
 {
-    let vt = vtab.cast::<T>();
     unsafe {
-        match (*vt).open() {
+        match catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).open()
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic))
+        {
             Ok(cursor) => {
                 let boxed_cursor: *mut T::Cursor = Box::into_raw(Box::new(cursor));
                 *pp_cursor = boxed_cursor.cast::<sqlite3_vtab_cursor>();
@@ -1299,8 +1348,14 @@ where
     let idx_name = cstr_from_ptr(idx_str);
     unsafe {
         let values = Values::from_raw_parts(argv, argc);
-        let cr = cursor.cast::<C>();
-        cursor_error(cursor, (*cr).filter(idx_num, idx_name, &Filters { values }))
+        cursor_error(
+            cursor,
+            catch_unwind(|| {
+                let cr = cursor.cast::<C>();
+                (*cr).filter(idx_num, idx_name, &Filters { values })
+            })
+            .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+        )
     }
 }
 
@@ -1308,16 +1363,31 @@ unsafe extern "C" fn rust_next<C>(cursor: *mut sqlite3_vtab_cursor) -> c_int
 where
     C: VTabCursor,
 {
-    let cr = cursor.cast::<C>();
-    unsafe { cursor_error(cursor, (*cr).next()) }
+    unsafe {
+        cursor_error(
+            cursor,
+            catch_unwind(|| {
+                let cr = cursor.cast::<C>();
+                (*cr).next()
+            })
+            .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+        )
+    }
 }
 
 unsafe extern "C" fn rust_eof<C>(cursor: *mut sqlite3_vtab_cursor) -> c_int
 where
     C: VTabCursor,
 {
-    let cr = cursor.cast::<C>();
-    unsafe { c_int::from((*cr).eof()) }
+    unsafe {
+        c_int::from(
+            catch_unwind(|| {
+                let cr = cursor.cast::<C>();
+                (*cr).eof()
+            })
+            .unwrap_or(true),
+        )
+    }
 }
 
 unsafe extern "C" fn rust_column<C>(
@@ -1328,9 +1398,17 @@ unsafe extern "C" fn rust_column<C>(
 where
     C: VTabCursor,
 {
-    let cr = cursor.cast::<C>();
-    let mut ctxt = Context(ctx);
-    unsafe { result_error(ctx, (*cr).column(&mut ctxt, i)) }
+    unsafe {
+        result_error(
+            ctx,
+            catch_unwind(|| {
+                let cr = cursor.cast::<C>();
+                let mut ctxt = Context(ctx);
+                (*cr).column(&mut ctxt, i)
+            })
+            .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+        )
+    }
 }
 
 unsafe extern "C" fn rust_rowid<C>(
@@ -1340,9 +1418,13 @@ unsafe extern "C" fn rust_rowid<C>(
 where
     C: VTabCursor,
 {
-    let cr = cursor.cast::<C>();
     unsafe {
-        match (*cr).rowid() {
+        match catch_unwind(|| {
+            let cr = cursor.cast::<C>();
+            (*cr).rowid()
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic))
+        {
             Ok(rowid) => {
                 *p_rowid = rowid;
                 ffi::SQLITE_OK
@@ -1352,66 +1434,101 @@ where
     }
 }
 
-unsafe extern "C" fn rust_update<'vtab, T>(
+unsafe extern "C" fn rust_update<T>(
     vtab: *mut sqlite3_vtab,
     argc: c_int,
     argv: *mut *mut sqlite3_value,
     p_rowid: *mut ffi::sqlite3_int64,
 ) -> c_int
 where
-    T: UpdateVTab<'vtab> + 'vtab,
+    T: UpdateVTab,
 {
     assert!(argc >= 1);
-    let vt = vtab.cast::<T>();
     unsafe {
         let args = from_raw_parts_mut(argv, argc);
-        let r = if args.len() == 1 {
-            (*vt).delete(ValueRef::from_value(args[0]))
-        } else if ffi::sqlite3_value_type(args[0]) == ffi::SQLITE_NULL {
-            // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
-            let values = Values { args };
-            match (*vt).insert(&Inserts { values }) {
-                Ok(rowid) => {
-                    *p_rowid = rowid;
-                    Ok(())
+        let r = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            if args.len() == 1 {
+                (*vt).delete(ValueRef::from_value(args[0]))
+            } else if ffi::sqlite3_value_type(args[0]) == ffi::SQLITE_NULL {
+                // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
+                let values = Values { args };
+                match (*vt).insert(&Inserts { values }) {
+                    Ok(rowid) => {
+                        *p_rowid = rowid;
+                        Ok(())
+                    }
+                    Err(e) => Err(e),
                 }
-                Err(e) => Err(e),
+            } else {
+                let values = Values { args };
+                (*vt).update(&Updates { values })
             }
-        } else {
-            let values = Values { args };
-            (*vt).update(&Updates { values })
-        };
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic));
         vtab_error(vtab, r)
     }
 }
 
-unsafe extern "C" fn rust_begin<'vtab, T>(vtab: *mut sqlite3_vtab) -> c_int
+unsafe extern "C" fn rust_begin<T>(vtab: *mut sqlite3_vtab) -> c_int
 where
-    T: TransactionVTab<'vtab>,
+    T: TransactionVTab,
 {
-    let vt = vtab.cast::<T>();
-    unsafe { vtab_error(vtab, (*vt).begin()) }
+    unsafe {
+        vtab_error(
+            vtab,
+            catch_unwind(|| {
+                let vt = vtab.cast::<T>();
+                (*vt).begin()
+            })
+            .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+        )
+    }
 }
-unsafe extern "C" fn rust_sync<'vtab, T>(vtab: *mut sqlite3_vtab) -> c_int
+unsafe extern "C" fn rust_sync<T>(vtab: *mut sqlite3_vtab) -> c_int
 where
-    T: TransactionVTab<'vtab>,
+    T: TransactionVTab,
 {
-    let vt = vtab.cast::<T>();
-    unsafe { vtab_error(vtab, (*vt).sync()) }
+    unsafe {
+        vtab_error(
+            vtab,
+            catch_unwind(|| {
+                let vt = vtab.cast::<T>();
+                (*vt).sync()
+            })
+            .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+        )
+    }
 }
-unsafe extern "C" fn rust_commit<'vtab, T>(vtab: *mut sqlite3_vtab) -> c_int
+unsafe extern "C" fn rust_commit<T>(vtab: *mut sqlite3_vtab) -> c_int
 where
-    T: TransactionVTab<'vtab>,
+    T: TransactionVTab,
 {
-    let vt = vtab.cast::<T>();
-    unsafe { vtab_error(vtab, (*vt).commit()) }
+    unsafe {
+        vtab_error(
+            vtab,
+            catch_unwind(|| {
+                let vt = vtab.cast::<T>();
+                (*vt).commit()
+            })
+            .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+        )
+    }
 }
-unsafe extern "C" fn rust_rollback<'vtab, T>(vtab: *mut sqlite3_vtab) -> c_int
+unsafe extern "C" fn rust_rollback<T>(vtab: *mut sqlite3_vtab) -> c_int
 where
-    T: TransactionVTab<'vtab>,
+    T: TransactionVTab,
 {
-    let vt = vtab.cast::<T>();
-    unsafe { vtab_error(vtab, (*vt).rollback()) }
+    unsafe {
+        vtab_error(
+            vtab,
+            catch_unwind(|| {
+                let vt = vtab.cast::<T>();
+                (*vt).rollback()
+            })
+            .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+        )
+    }
 }
 
 /// Virtual table cursors can set an error message by assigning a string to
@@ -1430,7 +1547,7 @@ unsafe fn vtab_error<T>(vtab: *mut sqlite3_vtab, result: Result<T>) -> c_int {
                 if let Some(err_msg) = s {
                     set_err_msg(vtab, &err_msg);
                 }
-                err.extended_code
+                err.extended_code.into()
             }
             Err(err) => {
                 set_err_msg(vtab, &err.to_string());
@@ -1460,7 +1577,7 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
         match result {
             Ok(_) => ffi::SQLITE_OK,
             Err(Error::SqliteFailure(err, s)) => {
-                match err.extended_code {
+                match err.extended_code.into() {
                     ffi::SQLITE_TOOBIG => {
                         ffi::sqlite3_result_error_toobig(ctx);
                     }
@@ -1474,7 +1591,7 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
                         }
                     }
                 }
-                err.extended_code
+                err.extended_code.into()
             }
             Err(err) => {
                 ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_ERROR);
@@ -1544,11 +1661,11 @@ mod test {
     fn test_parse_parameters() {
         assert_eq!(
             Ok(("key", Cow::Borrowed("value"))),
-            super::parameter(b"key='value'")
+            super::parameter("key='value'")
         );
         assert_eq!(
             Ok(("key", Cow::Borrowed("foo=bar"))),
-            super::parameter(b"key='foo=bar'")
+            super::parameter("key='foo=bar'")
         );
     }
 
@@ -1580,22 +1697,23 @@ mod test {
         struct SubTypeVTab {
             base: ffi::sqlite3_vtab,
         }
+        unsafe impl Send for SubTypeVTab {}
         #[repr(C)]
         struct SubTypeVTabCursor {
             base: ffi::sqlite3_vtab_cursor,
         }
 
-        unsafe impl<'vtab> VTab<'vtab> for SubTypeVTab {
+        unsafe impl VTab for SubTypeVTab {
             type Aux = ();
             type Cursor = SubTypeVTabCursor;
 
             fn connect(
                 _db: &mut VTabConnection,
                 _aux: Option<&Self::Aux>,
-                _module_name: &[u8],
-                _database_name: &[u8],
-                _table_name: &[u8],
-                _args: &[&[u8]],
+                _module_name: &str,
+                _database_name: &str,
+                _table_name: &str,
+                _args: &[&str],
             ) -> Result<(Cow<'static, CStr>, Self)> {
                 Ok((
                     Cow::Borrowed(c"CREATE TABLE x(value BLOB)"),
@@ -1625,18 +1743,18 @@ mod test {
                 Ok(true)
             }
 
-            fn open(&'vtab mut self) -> Result<Self::Cursor> {
+            fn open(&mut self) -> Result<Self::Cursor> {
                 Ok(SubTypeVTabCursor {
                     base: ffi::sqlite3_vtab_cursor::default(),
                 })
             }
         }
 
-        impl CreateVTab<'_> for SubTypeVTab {
+        impl CreateVTab for SubTypeVTab {
             const KIND: VTabKind = VTabKind::Default;
         }
 
-        impl UpdateVTab<'_> for SubTypeVTab {
+        impl UpdateVTab for SubTypeVTab {
             fn delete(&mut self, _arg: crate::types::ValueRef<'_>) -> Result<()> {
                 Ok(())
             }

@@ -5,7 +5,6 @@
 //! `https://www.sqlite.org/series.html`
 use std::borrow::Cow;
 use std::ffi::{CStr, c_int};
-use std::marker::PhantomData;
 
 use crate::ffi;
 use crate::types::Type;
@@ -55,22 +54,23 @@ struct SeriesTab {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab,
 }
+unsafe impl Send for SeriesTab {}
 
-unsafe impl<'vtab> VTab<'vtab> for SeriesTab {
+unsafe impl VTab for SeriesTab {
     type Aux = ();
-    type Cursor = SeriesTabCursor<'vtab>;
+    type Cursor = SeriesTabCursor;
 
     fn connect(
         db: &mut VTabConnection,
         aux: Option<&()>,
-        module_name: &[u8],
-        _database_name: &[u8],
-        table_name: &[u8],
-        _args: &[&[u8]],
+        module_name: &str,
+        _database_name: &str,
+        table_name: &str,
+        _args: &[&str],
     ) -> Result<(Cow<'static, CStr>, Self)> {
         debug_assert_eq!(aux, None);
-        debug_assert_eq!(module_name, MODULE_NAME.to_bytes());
-        debug_assert_eq!(table_name, MODULE_NAME.to_bytes());
+        debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
+        debug_assert_eq!(Ok(table_name), MODULE_NAME.to_str());
         let vtab = Self {
             base: ffi::sqlite3_vtab::default(),
         };
@@ -160,7 +160,7 @@ unsafe impl<'vtab> VTab<'vtab> for SeriesTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<SeriesTabCursor<'_>> {
+    fn open(&mut self) -> Result<SeriesTabCursor> {
         Ok(SeriesTabCursor::default())
     }
 }
@@ -168,7 +168,7 @@ unsafe impl<'vtab> VTab<'vtab> for SeriesTab {
 /// A cursor for the Series virtual table
 #[derive(Default)]
 #[repr(C)]
-struct SeriesTabCursor<'vtab> {
+struct SeriesTabCursor {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab_cursor,
     /// True to count down rather than up
@@ -183,10 +183,9 @@ struct SeriesTabCursor<'vtab> {
     max_value: i64,
     /// Increment ("step")
     step: i64,
-    phantom: PhantomData<&'vtab SeriesTab>,
 }
 
-unsafe impl VTabCursor for SeriesTabCursor<'_> {
+unsafe impl VTabCursor for SeriesTabCursor {
     fn filter(
         &mut self,
         idx_num: c_int,
