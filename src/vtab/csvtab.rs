@@ -247,7 +247,7 @@ unsafe impl VTab for CsvTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<CsvTabCursor> {
+    fn open(&self) -> Result<CsvTabCursor> {
         Ok(CsvTabCursor::new(self.reader()?))
     }
 }

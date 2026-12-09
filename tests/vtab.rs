@@ -47,7 +47,7 @@ fn test_dummy_module() -> rusqlite::Result<()> {
             Ok(true)
         }
 
-        fn open(&mut self) -> Result<DummyTabCursor> {
+        fn open(&self) -> Result<DummyTabCursor> {
             Ok(DummyTabCursor::default())
         }
     }

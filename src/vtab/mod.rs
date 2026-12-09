@@ -301,7 +301,7 @@ pub unsafe trait VTab: Sized + Send {
 
     /// Create a new cursor used for accessing a virtual table.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xopen_method))
-    fn open<'a>(&'a mut self) -> Result<Self::Cursor<'a>>;
+    fn open<'a>(&'a self) -> Result<Self::Cursor<'a>>;
 }
 
 /// Read-only virtual table instance trait.
@@ -1747,7 +1747,7 @@ mod test {
                 Ok(true)
             }
 
-            fn open(&mut self) -> Result<Self::Cursor<'_>> {
+            fn open(&self) -> Result<Self::Cursor<'_>> {
                 Ok(SubTypeVTabCursor {
                     base: ffi::sqlite3_vtab_cursor::default(),
                 })
