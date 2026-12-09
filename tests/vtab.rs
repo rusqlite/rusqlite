@@ -25,7 +25,7 @@ fn test_dummy_module() -> rusqlite::Result<()> {
 
     unsafe impl VTab for DummyTab {
         type Aux = ();
-        type Cursor = DummyTabCursor;
+        type Cursor<'a> = DummyTabCursor;
 
         fn connect(
             _: &mut VTabConnection,

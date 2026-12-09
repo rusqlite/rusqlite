@@ -28,7 +28,6 @@
 
 use std::borrow::Cow;
 use std::ffi::{CStr, c_int};
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 use crate::ffi;
@@ -66,16 +65,18 @@ const CARRAY_COLUMN_POINTER: c_int = 1;
 
 /// An instance of the Array virtual table
 #[repr(C)]
-struct ArrayTab<'vtab> {
+struct ArrayTab {
     /// Base class. Must be first
     base: ffi::sqlite3_vtab,
-    phantom: PhantomData<&'vtab VTabConnection>,
 }
-unsafe impl Send for ArrayTab<'_> {}
+unsafe impl Send for ArrayTab {}
 
-unsafe impl<'vtab> VTab for ArrayTab<'vtab> {
+unsafe impl VTab for ArrayTab {
     type Aux = ();
-    type Cursor = ArrayTabCursor<'vtab>;
+    type Cursor<'a>
+        = ArrayTabCursor<'a>
+    where
+        Self: 'a;
 
     fn connect(
         _: &mut VTabConnection,
@@ -91,7 +92,6 @@ unsafe impl<'vtab> VTab for ArrayTab<'vtab> {
         debug_assert_eq!(args.len(), 0);
         let vtab = Self {
             base: ffi::sqlite3_vtab::default(),
-            phantom: PhantomData,
         };
         Ok((Cow::Borrowed(c"CREATE TABLE x(value,pointer hidden)"), vtab))
     }
@@ -132,7 +132,7 @@ unsafe impl<'vtab> VTab for ArrayTab<'vtab> {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<ArrayTabCursor<'vtab>> {
+    fn open(&mut self) -> Result<ArrayTabCursor<'_>> {
         Ok(ArrayTabCursor::default())
     }
 }

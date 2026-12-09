@@ -89,7 +89,7 @@ impl CsvTab {
 
 unsafe impl VTab for CsvTab {
     type Aux = ();
-    type Cursor = CsvTabCursor;
+    type Cursor<'a> = CsvTabCursor;
 
     fn connect(
         db: &mut VTabConnection,

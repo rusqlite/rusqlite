@@ -121,12 +121,12 @@ impl<T: VTab> Module<T> {
                 xDisconnect: Some(rust_disconnect::<T>),
                 xDestroy: None,
                 xOpen: Some(rust_open::<T>),
-                xClose: Some(rust_close::<T::Cursor>),
-                xFilter: Some(rust_filter::<T::Cursor>),
-                xNext: Some(rust_next::<T::Cursor>),
-                xEof: Some(rust_eof::<T::Cursor>),
-                xColumn: Some(rust_column::<T::Cursor>),
-                xRowid: Some(rust_rowid::<T::Cursor>),
+                xClose: Some(rust_close::<T::Cursor<'_>>),
+                xFilter: Some(rust_filter::<T::Cursor<'_>>),
+                xNext: Some(rust_next::<T::Cursor<'_>>),
+                xEof: Some(rust_eof::<T::Cursor<'_>>),
+                xColumn: Some(rust_column::<T::Cursor<'_>>),
+                xRowid: Some(rust_rowid::<T::Cursor<'_>>),
                 xUpdate: None,
                 xBegin: None,
                 xSync: None,
@@ -221,13 +221,13 @@ impl<T: VTab> Module<T> {
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum VTabConfig {
     /// Equivalent to `SQLITE_VTAB_CONSTRAINT_SUPPORT`
-    ConstraintSupport = 1,
+    ConstraintSupport = ffi::SQLITE_VTAB_CONSTRAINT_SUPPORT,
     /// Equivalent to `SQLITE_VTAB_INNOCUOUS`
-    Innocuous = 2,
+    Innocuous = ffi::SQLITE_VTAB_INNOCUOUS,
     /// Equivalent to `SQLITE_VTAB_DIRECTONLY`
-    DirectOnly = 3,
+    DirectOnly = ffi::SQLITE_VTAB_DIRECTONLY,
     /// Equivalent to `SQLITE_VTAB_USES_ALL_SCHEMAS`
-    UsesAllSchemas = 4,
+    UsesAllSchemas = ffi::SQLITE_VTAB_USES_ALL_SCHEMAS,
 }
 
 /// `feature = "vtab"`
@@ -278,7 +278,9 @@ pub unsafe trait VTab: Sized + Send {
     /// Client data passed to [`Connection::create_module`].
     type Aux: Send + Sync + 'static + RefUnwindSafe;
     /// Specific cursor implementation
-    type Cursor: VTabCursor;
+    type Cursor<'a>: VTabCursor
+    where
+        Self: 'a;
 
     /// Establish a new connection to an existing virtual table.
     ///
@@ -299,7 +301,7 @@ pub unsafe trait VTab: Sized + Send {
 
     /// Create a new cursor used for accessing a virtual table.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xopen_method))
-    fn open(&mut self) -> Result<Self::Cursor>;
+    fn open<'a>(&'a mut self) -> Result<Self::Cursor<'a>>;
 }
 
 /// Read-only virtual table instance trait.
@@ -1319,7 +1321,7 @@ where
         .unwrap_or_else(|_| Err(Error::UnwindingPanic))
         {
             Ok(cursor) => {
-                let boxed_cursor: *mut T::Cursor = Box::into_raw(Box::new(cursor));
+                let boxed_cursor: *mut T::Cursor<'_> = Box::into_raw(Box::new(cursor));
                 *pp_cursor = boxed_cursor.cast::<sqlite3_vtab_cursor>();
                 ffi::SQLITE_OK
             }
@@ -1707,7 +1709,7 @@ mod test {
 
         unsafe impl VTab for SubTypeVTab {
             type Aux = ();
-            type Cursor = SubTypeVTabCursor;
+            type Cursor<'a> = SubTypeVTabCursor;
 
             fn connect(
                 _db: &mut VTabConnection,
@@ -1745,7 +1747,7 @@ mod test {
                 Ok(true)
             }
 
-            fn open(&mut self) -> Result<Self::Cursor> {
+            fn open(&mut self) -> Result<Self::Cursor<'_>> {
                 Ok(SubTypeVTabCursor {
                     base: ffi::sqlite3_vtab_cursor::default(),
                 })
