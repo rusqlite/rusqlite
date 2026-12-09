@@ -116,7 +116,7 @@ unsafe impl Send for VTabLog {}
 
 unsafe impl VTab for VTabLog {
     type Aux = ();
-    type Cursor = VTabLogCursor;
+    type Cursor<'a> = VTabLogCursor;
 
     fn connect(
         db: &mut VTabConnection,
@@ -163,7 +163,7 @@ unsafe impl VTab for VTabLog {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<Self::Cursor> {
+    fn open(&mut self) -> Result<Self::Cursor<'_>> {
         self.n_cursor += 1;
         println!(
             "VTabLog::open(tab={}, cursor={})",
