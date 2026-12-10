@@ -828,7 +828,7 @@ mod loadable_extension {
             let tokens = if "db_config" == name {
                 quote::quote! {
                     static #ptr_name: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(::core::ptr::null_mut());
-                    pub unsafe fn #sqlite3_fn_name(#args arg3: ::core::ffi::c_int, arg4: *mut ::core::ffi::c_int) #ty {
+                    pub unsafe extern "C" fn #sqlite3_fn_name(#args arg3: ::core::ffi::c_int, arg4: *mut ::core::ffi::c_int) #ty {
                         unsafe {
                             let ptr = #ptr_name.load(::core::sync::atomic::Ordering::Acquire);
                             assert!(!ptr.is_null(), "SQLite API not initialized");
@@ -840,7 +840,7 @@ mod loadable_extension {
             } else if "log" == name {
                 quote::quote! {
                     static #ptr_name: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(::core::ptr::null_mut());
-                    pub unsafe fn #sqlite3_fn_name(#args arg3: *const ::core::ffi::c_char) #ty {
+                    pub unsafe extern "C" fn #sqlite3_fn_name(#args arg3: *const ::core::ffi::c_char) #ty {
                         unsafe {
                             let ptr = #ptr_name.load(::core::sync::atomic::Ordering::Acquire);
                             assert!(!ptr.is_null(), "SQLite API not initialized");
@@ -852,7 +852,7 @@ mod loadable_extension {
             } else {
                 quote::quote! {
                     static #ptr_name: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(::core::ptr::null_mut());
-                    pub unsafe fn #sqlite3_fn_name(#args) #ty {
+                    pub unsafe extern "C" fn #sqlite3_fn_name(#args) #ty {
                         unsafe {
                             let ptr = #ptr_name.load(::core::sync::atomic::Ordering::Acquire);
                             assert!(!ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -883,7 +883,7 @@ mod loadable_extension {
         // (3) generate rust code similar to SQLITE_EXTENSION_INIT2 macro
         let tokens = quote::quote! {
             /// Like SQLITE_EXTENSION_INIT2 macro
-            pub unsafe fn rusqlite_extension_init2(#p_api: *mut #sqlite3_api_routines_ident) -> ::core::result::Result<(), crate::InitError> {
+            pub unsafe extern "C" fn rusqlite_extension_init2(#p_api: *mut #sqlite3_api_routines_ident) -> ::core::result::Result<(), crate::InitError> {
                 unsafe {
                     #(#malloc)* // sqlite3_malloc needed by to_sqlite_error
                     if let Some(fun) = (*#p_api).libversion_number {

@@ -3075,7 +3075,7 @@ pub type sqlite3_loadext_entry = ::core::option::Option<
 static __SQLITE3_AGGREGATE_CONTEXT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_aggregate_context(
+pub unsafe extern "C" fn sqlite3_aggregate_context(
     arg1: *mut sqlite3_context,
     nBytes: ::core::ffi::c_int,
 ) -> *mut ::core::ffi::c_void {
@@ -3094,7 +3094,7 @@ pub unsafe fn sqlite3_aggregate_context(
 static __SQLITE3_BIND_BLOB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_blob(
+pub unsafe extern "C" fn sqlite3_bind_blob(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *const ::core::ffi::c_void,
@@ -3120,7 +3120,7 @@ pub unsafe fn sqlite3_bind_blob(
 static __SQLITE3_BIND_DOUBLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_double(
+pub unsafe extern "C" fn sqlite3_bind_double(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: f64,
@@ -3140,7 +3140,7 @@ pub unsafe fn sqlite3_bind_double(
 static __SQLITE3_BIND_INT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_int(
+pub unsafe extern "C" fn sqlite3_bind_int(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: ::core::ffi::c_int,
@@ -3160,7 +3160,7 @@ pub unsafe fn sqlite3_bind_int(
 static __SQLITE3_BIND_INT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_int64(
+pub unsafe extern "C" fn sqlite3_bind_int64(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: sqlite_int64,
@@ -3180,7 +3180,7 @@ pub unsafe fn sqlite3_bind_int64(
 static __SQLITE3_BIND_NULL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_null(
+pub unsafe extern "C" fn sqlite3_bind_null(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -3198,7 +3198,7 @@ pub unsafe fn sqlite3_bind_null(
 static __SQLITE3_BIND_PARAMETER_COUNT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_parameter_count(
+pub unsafe extern "C" fn sqlite3_bind_parameter_count(
     arg1: *mut sqlite3_stmt,
 ) -> ::core::ffi::c_int {
     unsafe {
@@ -3215,7 +3215,7 @@ pub unsafe fn sqlite3_bind_parameter_count(
 static __SQLITE3_BIND_PARAMETER_INDEX: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_parameter_index(
+pub unsafe extern "C" fn sqlite3_bind_parameter_index(
     arg1: *mut sqlite3_stmt,
     zName: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -3234,7 +3234,7 @@ pub unsafe fn sqlite3_bind_parameter_index(
 static __SQLITE3_BIND_PARAMETER_NAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_parameter_name(
+pub unsafe extern "C" fn sqlite3_bind_parameter_name(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -3253,7 +3253,7 @@ pub unsafe fn sqlite3_bind_parameter_name(
 static __SQLITE3_BIND_TEXT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_text(
+pub unsafe extern "C" fn sqlite3_bind_text(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *const ::core::ffi::c_char,
@@ -3279,7 +3279,7 @@ pub unsafe fn sqlite3_bind_text(
 static __SQLITE3_BIND_VALUE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_value(
+pub unsafe extern "C" fn sqlite3_bind_value(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *const sqlite3_value,
@@ -3299,7 +3299,7 @@ pub unsafe fn sqlite3_bind_value(
 static __SQLITE3_BUSY_HANDLER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_busy_handler(
+pub unsafe extern "C" fn sqlite3_busy_handler(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(
@@ -3329,7 +3329,7 @@ pub unsafe fn sqlite3_busy_handler(
 static __SQLITE3_BUSY_TIMEOUT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_busy_timeout(
+pub unsafe extern "C" fn sqlite3_busy_timeout(
     arg1: *mut sqlite3,
     ms: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -3347,7 +3347,7 @@ pub unsafe fn sqlite3_busy_timeout(
 static __SQLITE3_CHANGES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_changes(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_changes(arg1: *mut sqlite3) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_CHANGES.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3361,7 +3361,7 @@ pub unsafe fn sqlite3_changes(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_CLOSE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_close(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_close(arg1: *mut sqlite3) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_CLOSE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3375,7 +3375,7 @@ pub unsafe fn sqlite3_close(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_COLLATION_NEEDED: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_collation_needed(
+pub unsafe extern "C" fn sqlite3_collation_needed(
     arg1: *mut sqlite3,
     arg2: *mut ::core::ffi::c_void,
     arg3: ::core::option::Option<
@@ -3410,7 +3410,7 @@ pub unsafe fn sqlite3_collation_needed(
 static __SQLITE3_COLUMN_BLOB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_blob(
+pub unsafe extern "C" fn sqlite3_column_blob(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_void {
@@ -3428,7 +3428,7 @@ pub unsafe fn sqlite3_column_blob(
 static __SQLITE3_COLUMN_BYTES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_bytes(
+pub unsafe extern "C" fn sqlite3_column_bytes(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -3446,7 +3446,9 @@ pub unsafe fn sqlite3_column_bytes(
 static __SQLITE3_COLUMN_COUNT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_count(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_column_count(
+    pStmt: *mut sqlite3_stmt,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_COLUMN_COUNT.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3460,7 +3462,7 @@ pub unsafe fn sqlite3_column_count(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_i
 static __SQLITE3_COLUMN_DATABASE_NAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_database_name(
+pub unsafe extern "C" fn sqlite3_column_database_name(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -3479,7 +3481,7 @@ pub unsafe fn sqlite3_column_database_name(
 static __SQLITE3_COLUMN_DECLTYPE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_decltype(
+pub unsafe extern "C" fn sqlite3_column_decltype(
     arg1: *mut sqlite3_stmt,
     i: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -3498,7 +3500,7 @@ pub unsafe fn sqlite3_column_decltype(
 static __SQLITE3_COLUMN_DOUBLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_double(
+pub unsafe extern "C" fn sqlite3_column_double(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> f64 {
@@ -3516,7 +3518,7 @@ pub unsafe fn sqlite3_column_double(
 static __SQLITE3_COLUMN_INT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_int(
+pub unsafe extern "C" fn sqlite3_column_int(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -3534,7 +3536,7 @@ pub unsafe fn sqlite3_column_int(
 static __SQLITE3_COLUMN_INT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_int64(
+pub unsafe extern "C" fn sqlite3_column_int64(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> sqlite_int64 {
@@ -3552,7 +3554,7 @@ pub unsafe fn sqlite3_column_int64(
 static __SQLITE3_COLUMN_NAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_name(
+pub unsafe extern "C" fn sqlite3_column_name(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -3570,7 +3572,7 @@ pub unsafe fn sqlite3_column_name(
 static __SQLITE3_COLUMN_ORIGIN_NAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_origin_name(
+pub unsafe extern "C" fn sqlite3_column_origin_name(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -3589,7 +3591,7 @@ pub unsafe fn sqlite3_column_origin_name(
 static __SQLITE3_COLUMN_TABLE_NAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_table_name(
+pub unsafe extern "C" fn sqlite3_column_table_name(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -3608,7 +3610,7 @@ pub unsafe fn sqlite3_column_table_name(
 static __SQLITE3_COLUMN_TEXT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_text(
+pub unsafe extern "C" fn sqlite3_column_text(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_uchar {
@@ -3626,7 +3628,7 @@ pub unsafe fn sqlite3_column_text(
 static __SQLITE3_COLUMN_TYPE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_type(
+pub unsafe extern "C" fn sqlite3_column_type(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -3644,7 +3646,7 @@ pub unsafe fn sqlite3_column_type(
 static __SQLITE3_COLUMN_VALUE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_column_value(
+pub unsafe extern "C" fn sqlite3_column_value(
     arg1: *mut sqlite3_stmt,
     iCol: ::core::ffi::c_int,
 ) -> *mut sqlite3_value {
@@ -3662,7 +3664,7 @@ pub unsafe fn sqlite3_column_value(
 static __SQLITE3_COMMIT_HOOK: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_commit_hook(
+pub unsafe extern "C" fn sqlite3_commit_hook(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(arg1: *mut ::core::ffi::c_void) -> ::core::ffi::c_int,
@@ -3688,7 +3690,9 @@ pub unsafe fn sqlite3_commit_hook(
 static __SQLITE3_COMPLETE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_complete(sql: *const ::core::ffi::c_char) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_complete(
+    sql: *const ::core::ffi::c_char,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_COMPLETE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3702,7 +3706,9 @@ pub unsafe fn sqlite3_complete(sql: *const ::core::ffi::c_char) -> ::core::ffi::
 static __SQLITE3_DATA_COUNT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_data_count(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_data_count(
+    pStmt: *mut sqlite3_stmt,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_DATA_COUNT.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3716,7 +3722,7 @@ pub unsafe fn sqlite3_data_count(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int
 static __SQLITE3_DB_HANDLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_handle(arg1: *mut sqlite3_stmt) -> *mut sqlite3 {
+pub unsafe extern "C" fn sqlite3_db_handle(arg1: *mut sqlite3_stmt) -> *mut sqlite3 {
     unsafe {
         let ptr = __SQLITE3_DB_HANDLE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3730,7 +3736,7 @@ pub unsafe fn sqlite3_db_handle(arg1: *mut sqlite3_stmt) -> *mut sqlite3 {
 static __SQLITE3_DECLARE_VTAB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_declare_vtab(
+pub unsafe extern "C" fn sqlite3_declare_vtab(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -3748,7 +3754,7 @@ pub unsafe fn sqlite3_declare_vtab(
 static __SQLITE3_ENABLE_SHARED_CACHE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_enable_shared_cache(
+pub unsafe extern "C" fn sqlite3_enable_shared_cache(
     arg1: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
     unsafe {
@@ -3765,7 +3771,7 @@ pub unsafe fn sqlite3_enable_shared_cache(
 static __SQLITE3_ERRCODE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_errcode(db: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_errcode(db: *mut sqlite3) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_ERRCODE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3779,7 +3785,9 @@ pub unsafe fn sqlite3_errcode(db: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_ERRMSG: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_errmsg(arg1: *mut sqlite3) -> *const ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_errmsg(
+    arg1: *mut sqlite3,
+) -> *const ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_ERRMSG.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3793,7 +3801,7 @@ pub unsafe fn sqlite3_errmsg(arg1: *mut sqlite3) -> *const ::core::ffi::c_char {
 static __SQLITE3_EXEC: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_exec(
+pub unsafe extern "C" fn sqlite3_exec(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: sqlite3_callback,
@@ -3817,7 +3825,9 @@ pub unsafe fn sqlite3_exec(
 static __SQLITE3_FINALIZE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_finalize(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_finalize(
+    pStmt: *mut sqlite3_stmt,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_FINALIZE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3831,7 +3841,7 @@ pub unsafe fn sqlite3_finalize(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int {
 static __SQLITE3_FREE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_free(arg1: *mut ::core::ffi::c_void) {
+pub unsafe extern "C" fn sqlite3_free(arg1: *mut ::core::ffi::c_void) {
     unsafe {
         let ptr = __SQLITE3_FREE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3845,7 +3855,7 @@ pub unsafe fn sqlite3_free(arg1: *mut ::core::ffi::c_void) {
 static __SQLITE3_FREE_TABLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_free_table(result: *mut *mut ::core::ffi::c_char) {
+pub unsafe extern "C" fn sqlite3_free_table(result: *mut *mut ::core::ffi::c_char) {
     unsafe {
         let ptr = __SQLITE3_FREE_TABLE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3859,7 +3869,9 @@ pub unsafe fn sqlite3_free_table(result: *mut *mut ::core::ffi::c_char) {
 static __SQLITE3_GET_AUTOCOMMIT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_get_autocommit(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_get_autocommit(
+    arg1: *mut sqlite3,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_GET_AUTOCOMMIT.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3873,7 +3885,7 @@ pub unsafe fn sqlite3_get_autocommit(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_GET_AUXDATA: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_get_auxdata(
+pub unsafe extern "C" fn sqlite3_get_auxdata(
     arg1: *mut sqlite3_context,
     arg2: ::core::ffi::c_int,
 ) -> *mut ::core::ffi::c_void {
@@ -3891,7 +3903,7 @@ pub unsafe fn sqlite3_get_auxdata(
 static __SQLITE3_GET_TABLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_get_table(
+pub unsafe extern "C" fn sqlite3_get_table(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *mut *mut *mut ::core::ffi::c_char,
@@ -3917,7 +3929,7 @@ pub unsafe fn sqlite3_get_table(
 static __SQLITE3_INTERRUPT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_interrupt(arg1: *mut sqlite3) {
+pub unsafe extern "C" fn sqlite3_interrupt(arg1: *mut sqlite3) {
     unsafe {
         let ptr = __SQLITE3_INTERRUPT.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3929,7 +3941,7 @@ pub unsafe fn sqlite3_interrupt(arg1: *mut sqlite3) {
 static __SQLITE3_LAST_INSERT_ROWID: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_last_insert_rowid(arg1: *mut sqlite3) -> sqlite_int64 {
+pub unsafe extern "C" fn sqlite3_last_insert_rowid(arg1: *mut sqlite3) -> sqlite_int64 {
     unsafe {
         let ptr = __SQLITE3_LAST_INSERT_ROWID
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -3944,7 +3956,7 @@ pub unsafe fn sqlite3_last_insert_rowid(arg1: *mut sqlite3) -> sqlite_int64 {
 static __SQLITE3_LIBVERSION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_libversion() -> *const ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_libversion() -> *const ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_LIBVERSION.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3958,7 +3970,7 @@ pub unsafe fn sqlite3_libversion() -> *const ::core::ffi::c_char {
 static __SQLITE3_LIBVERSION_NUMBER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_libversion_number() -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_libversion_number() -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_LIBVERSION_NUMBER
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -3973,7 +3985,9 @@ pub unsafe fn sqlite3_libversion_number() -> ::core::ffi::c_int {
 static __SQLITE3_MALLOC: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_malloc(arg1: ::core::ffi::c_int) -> *mut ::core::ffi::c_void {
+pub unsafe extern "C" fn sqlite3_malloc(
+    arg1: ::core::ffi::c_int,
+) -> *mut ::core::ffi::c_void {
     unsafe {
         let ptr = __SQLITE3_MALLOC.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -3987,7 +4001,7 @@ pub unsafe fn sqlite3_malloc(arg1: ::core::ffi::c_int) -> *mut ::core::ffi::c_vo
 static __SQLITE3_OPEN: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_open(
+pub unsafe extern "C" fn sqlite3_open(
     arg1: *const ::core::ffi::c_char,
     arg2: *mut *mut sqlite3,
 ) -> ::core::ffi::c_int {
@@ -4005,7 +4019,7 @@ pub unsafe fn sqlite3_open(
 static __SQLITE3_PROFILE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_profile(
+pub unsafe extern "C" fn sqlite3_profile(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(
@@ -4037,7 +4051,7 @@ pub unsafe fn sqlite3_profile(
 static __SQLITE3_PROGRESS_HANDLER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_progress_handler(
+pub unsafe extern "C" fn sqlite3_progress_handler(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
     arg3: ::core::option::Option<
@@ -4066,7 +4080,7 @@ pub unsafe fn sqlite3_progress_handler(
 static __SQLITE3_REALLOC: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_realloc(
+pub unsafe extern "C" fn sqlite3_realloc(
     arg1: *mut ::core::ffi::c_void,
     arg2: ::core::ffi::c_int,
 ) -> *mut ::core::ffi::c_void {
@@ -4084,7 +4098,7 @@ pub unsafe fn sqlite3_realloc(
 static __SQLITE3_RESET: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_reset(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_reset(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_RESET.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4098,7 +4112,7 @@ pub unsafe fn sqlite3_reset(pStmt: *mut sqlite3_stmt) -> ::core::ffi::c_int {
 static __SQLITE3_RESULT_BLOB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_blob(
+pub unsafe extern "C" fn sqlite3_result_blob(
     arg1: *mut sqlite3_context,
     arg2: *const ::core::ffi::c_void,
     arg3: ::core::ffi::c_int,
@@ -4122,7 +4136,7 @@ pub unsafe fn sqlite3_result_blob(
 static __SQLITE3_RESULT_DOUBLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_double(arg1: *mut sqlite3_context, arg2: f64) {
+pub unsafe extern "C" fn sqlite3_result_double(arg1: *mut sqlite3_context, arg2: f64) {
     unsafe {
         let ptr = __SQLITE3_RESULT_DOUBLE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4136,7 +4150,7 @@ pub unsafe fn sqlite3_result_double(arg1: *mut sqlite3_context, arg2: f64) {
 static __SQLITE3_RESULT_ERROR: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_error(
+pub unsafe extern "C" fn sqlite3_result_error(
     arg1: *mut sqlite3_context,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -4156,7 +4170,10 @@ pub unsafe fn sqlite3_result_error(
 static __SQLITE3_RESULT_INT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_int(arg1: *mut sqlite3_context, arg2: ::core::ffi::c_int) {
+pub unsafe extern "C" fn sqlite3_result_int(
+    arg1: *mut sqlite3_context,
+    arg2: ::core::ffi::c_int,
+) {
     unsafe {
         let ptr = __SQLITE3_RESULT_INT.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4171,7 +4188,10 @@ pub unsafe fn sqlite3_result_int(arg1: *mut sqlite3_context, arg2: ::core::ffi::
 static __SQLITE3_RESULT_INT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_int64(arg1: *mut sqlite3_context, arg2: sqlite_int64) {
+pub unsafe extern "C" fn sqlite3_result_int64(
+    arg1: *mut sqlite3_context,
+    arg2: sqlite_int64,
+) {
     unsafe {
         let ptr = __SQLITE3_RESULT_INT64.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4185,7 +4205,7 @@ pub unsafe fn sqlite3_result_int64(arg1: *mut sqlite3_context, arg2: sqlite_int6
 static __SQLITE3_RESULT_NULL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_null(arg1: *mut sqlite3_context) {
+pub unsafe extern "C" fn sqlite3_result_null(arg1: *mut sqlite3_context) {
     unsafe {
         let ptr = __SQLITE3_RESULT_NULL.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4199,7 +4219,7 @@ pub unsafe fn sqlite3_result_null(arg1: *mut sqlite3_context) {
 static __SQLITE3_RESULT_TEXT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_text(
+pub unsafe extern "C" fn sqlite3_result_text(
     arg1: *mut sqlite3_context,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -4223,7 +4243,7 @@ pub unsafe fn sqlite3_result_text(
 static __SQLITE3_RESULT_VALUE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_value(
+pub unsafe extern "C" fn sqlite3_result_value(
     arg1: *mut sqlite3_context,
     arg2: *mut sqlite3_value,
 ) {
@@ -4241,7 +4261,7 @@ pub unsafe fn sqlite3_result_value(
 static __SQLITE3_ROLLBACK_HOOK: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_rollback_hook(
+pub unsafe extern "C" fn sqlite3_rollback_hook(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<unsafe extern "C" fn(arg1: *mut ::core::ffi::c_void)>,
     arg3: *mut ::core::ffi::c_void,
@@ -4263,7 +4283,7 @@ pub unsafe fn sqlite3_rollback_hook(
 static __SQLITE3_SET_AUTHORIZER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_set_authorizer(
+pub unsafe extern "C" fn sqlite3_set_authorizer(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(
@@ -4301,7 +4321,7 @@ pub unsafe fn sqlite3_set_authorizer(
 static __SQLITE3_SET_AUXDATA: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_set_auxdata(
+pub unsafe extern "C" fn sqlite3_set_auxdata(
     arg1: *mut sqlite3_context,
     arg2: ::core::ffi::c_int,
     arg3: *mut ::core::ffi::c_void,
@@ -4325,7 +4345,7 @@ pub unsafe fn sqlite3_set_auxdata(
 static __SQLITE3_STEP: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_step(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_step(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_STEP.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4339,7 +4359,7 @@ pub unsafe fn sqlite3_step(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
 static __SQLITE3_TABLE_COLUMN_METADATA: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_table_column_metadata(
+pub unsafe extern "C" fn sqlite3_table_column_metadata(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *const ::core::ffi::c_char,
@@ -4372,7 +4392,9 @@ pub unsafe fn sqlite3_table_column_metadata(
 static __SQLITE3_TOTAL_CHANGES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_total_changes(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_total_changes(
+    arg1: *mut sqlite3,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_TOTAL_CHANGES.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4386,7 +4408,7 @@ pub unsafe fn sqlite3_total_changes(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_TRACE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_trace(
+pub unsafe extern "C" fn sqlite3_trace(
     arg1: *mut sqlite3,
     xTrace: ::core::option::Option<
         unsafe extern "C" fn(
@@ -4416,7 +4438,7 @@ pub unsafe fn sqlite3_trace(
 static __SQLITE3_UPDATE_HOOK: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_update_hook(
+pub unsafe extern "C" fn sqlite3_update_hook(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(
@@ -4452,7 +4474,9 @@ pub unsafe fn sqlite3_update_hook(
 static __SQLITE3_USER_DATA: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_user_data(arg1: *mut sqlite3_context) -> *mut ::core::ffi::c_void {
+pub unsafe extern "C" fn sqlite3_user_data(
+    arg1: *mut sqlite3_context,
+) -> *mut ::core::ffi::c_void {
     unsafe {
         let ptr = __SQLITE3_USER_DATA.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4466,7 +4490,7 @@ pub unsafe fn sqlite3_user_data(arg1: *mut sqlite3_context) -> *mut ::core::ffi:
 static __SQLITE3_VALUE_BLOB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_blob(
+pub unsafe extern "C" fn sqlite3_value_blob(
     arg1: *mut sqlite3_value,
 ) -> *const ::core::ffi::c_void {
     unsafe {
@@ -4482,7 +4506,9 @@ pub unsafe fn sqlite3_value_blob(
 static __SQLITE3_VALUE_BYTES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_bytes(arg1: *mut sqlite3_value) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_value_bytes(
+    arg1: *mut sqlite3_value,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VALUE_BYTES.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4496,7 +4522,7 @@ pub unsafe fn sqlite3_value_bytes(arg1: *mut sqlite3_value) -> ::core::ffi::c_in
 static __SQLITE3_VALUE_DOUBLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_double(arg1: *mut sqlite3_value) -> f64 {
+pub unsafe extern "C" fn sqlite3_value_double(arg1: *mut sqlite3_value) -> f64 {
     unsafe {
         let ptr = __SQLITE3_VALUE_DOUBLE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4510,7 +4536,9 @@ pub unsafe fn sqlite3_value_double(arg1: *mut sqlite3_value) -> f64 {
 static __SQLITE3_VALUE_INT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_int(arg1: *mut sqlite3_value) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_value_int(
+    arg1: *mut sqlite3_value,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VALUE_INT.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4524,7 +4552,7 @@ pub unsafe fn sqlite3_value_int(arg1: *mut sqlite3_value) -> ::core::ffi::c_int 
 static __SQLITE3_VALUE_INT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_int64(arg1: *mut sqlite3_value) -> sqlite_int64 {
+pub unsafe extern "C" fn sqlite3_value_int64(arg1: *mut sqlite3_value) -> sqlite_int64 {
     unsafe {
         let ptr = __SQLITE3_VALUE_INT64.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4538,7 +4566,7 @@ pub unsafe fn sqlite3_value_int64(arg1: *mut sqlite3_value) -> sqlite_int64 {
 static __SQLITE3_VALUE_NUMERIC_TYPE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_numeric_type(
+pub unsafe extern "C" fn sqlite3_value_numeric_type(
     arg1: *mut sqlite3_value,
 ) -> ::core::ffi::c_int {
     unsafe {
@@ -4555,7 +4583,7 @@ pub unsafe fn sqlite3_value_numeric_type(
 static __SQLITE3_VALUE_TEXT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_text(
+pub unsafe extern "C" fn sqlite3_value_text(
     arg1: *mut sqlite3_value,
 ) -> *const ::core::ffi::c_uchar {
     unsafe {
@@ -4571,7 +4599,9 @@ pub unsafe fn sqlite3_value_text(
 static __SQLITE3_VALUE_TYPE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_type(arg1: *mut sqlite3_value) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_value_type(
+    arg1: *mut sqlite3_value,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VALUE_TYPE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4585,7 +4615,7 @@ pub unsafe fn sqlite3_value_type(arg1: *mut sqlite3_value) -> ::core::ffi::c_int
 static __SQLITE3_OVERLOAD_FUNCTION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_overload_function(
+pub unsafe extern "C" fn sqlite3_overload_function(
     arg1: *mut sqlite3,
     zFuncName: *const ::core::ffi::c_char,
     nArg: ::core::ffi::c_int,
@@ -4606,7 +4636,7 @@ pub unsafe fn sqlite3_overload_function(
 static __SQLITE3_PREPARE_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_prepare_v2(
+pub unsafe extern "C" fn sqlite3_prepare_v2(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -4630,7 +4660,9 @@ pub unsafe fn sqlite3_prepare_v2(
 static __SQLITE3_CLEAR_BINDINGS: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_clear_bindings(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_clear_bindings(
+    arg1: *mut sqlite3_stmt,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_CLEAR_BINDINGS.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4644,7 +4676,7 @@ pub unsafe fn sqlite3_clear_bindings(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_
 static __SQLITE3_CREATE_MODULE_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_create_module_v2(
+pub unsafe extern "C" fn sqlite3_create_module_v2(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *const sqlite3_module,
@@ -4673,7 +4705,7 @@ pub unsafe fn sqlite3_create_module_v2(
 static __SQLITE3_BIND_ZEROBLOB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_zeroblob(
+pub unsafe extern "C" fn sqlite3_bind_zeroblob(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: ::core::ffi::c_int,
@@ -4693,7 +4725,9 @@ pub unsafe fn sqlite3_bind_zeroblob(
 static __SQLITE3_BLOB_BYTES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_blob_bytes(arg1: *mut sqlite3_blob) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_blob_bytes(
+    arg1: *mut sqlite3_blob,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_BLOB_BYTES.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4707,7 +4741,9 @@ pub unsafe fn sqlite3_blob_bytes(arg1: *mut sqlite3_blob) -> ::core::ffi::c_int 
 static __SQLITE3_BLOB_CLOSE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_blob_close(arg1: *mut sqlite3_blob) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_blob_close(
+    arg1: *mut sqlite3_blob,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_BLOB_CLOSE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4721,7 +4757,7 @@ pub unsafe fn sqlite3_blob_close(arg1: *mut sqlite3_blob) -> ::core::ffi::c_int 
 static __SQLITE3_BLOB_OPEN: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_blob_open(
+pub unsafe extern "C" fn sqlite3_blob_open(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *const ::core::ffi::c_char,
@@ -4749,7 +4785,7 @@ pub unsafe fn sqlite3_blob_open(
 static __SQLITE3_BLOB_READ: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_blob_read(
+pub unsafe extern "C" fn sqlite3_blob_read(
     arg1: *mut sqlite3_blob,
     arg2: *mut ::core::ffi::c_void,
     arg3: ::core::ffi::c_int,
@@ -4771,7 +4807,7 @@ pub unsafe fn sqlite3_blob_read(
 static __SQLITE3_BLOB_WRITE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_blob_write(
+pub unsafe extern "C" fn sqlite3_blob_write(
     arg1: *mut sqlite3_blob,
     arg2: *const ::core::ffi::c_void,
     arg3: ::core::ffi::c_int,
@@ -4793,7 +4829,7 @@ pub unsafe fn sqlite3_blob_write(
 static __SQLITE3_CREATE_COLLATION_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_create_collation_v2(
+pub unsafe extern "C" fn sqlite3_create_collation_v2(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -4838,7 +4874,7 @@ pub unsafe fn sqlite3_create_collation_v2(
 static __SQLITE3_FILE_CONTROL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_file_control(
+pub unsafe extern "C" fn sqlite3_file_control(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -4860,7 +4896,9 @@ pub unsafe fn sqlite3_file_control(
 static __SQLITE3_MEMORY_HIGHWATER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_memory_highwater(arg1: ::core::ffi::c_int) -> sqlite3_int64 {
+pub unsafe extern "C" fn sqlite3_memory_highwater(
+    arg1: ::core::ffi::c_int,
+) -> sqlite3_int64 {
     unsafe {
         let ptr = __SQLITE3_MEMORY_HIGHWATER
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -4875,7 +4913,7 @@ pub unsafe fn sqlite3_memory_highwater(arg1: ::core::ffi::c_int) -> sqlite3_int6
 static __SQLITE3_MEMORY_USED: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_memory_used() -> sqlite3_int64 {
+pub unsafe extern "C" fn sqlite3_memory_used() -> sqlite3_int64 {
     unsafe {
         let ptr = __SQLITE3_MEMORY_USED.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4887,7 +4925,9 @@ pub unsafe fn sqlite3_memory_used() -> sqlite3_int64 {
 static __SQLITE3_MUTEX_ALLOC: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_mutex_alloc(arg1: ::core::ffi::c_int) -> *mut sqlite3_mutex {
+pub unsafe extern "C" fn sqlite3_mutex_alloc(
+    arg1: ::core::ffi::c_int,
+) -> *mut sqlite3_mutex {
     unsafe {
         let ptr = __SQLITE3_MUTEX_ALLOC.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4901,7 +4941,7 @@ pub unsafe fn sqlite3_mutex_alloc(arg1: ::core::ffi::c_int) -> *mut sqlite3_mute
 static __SQLITE3_MUTEX_ENTER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_mutex_enter(arg1: *mut sqlite3_mutex) {
+pub unsafe extern "C" fn sqlite3_mutex_enter(arg1: *mut sqlite3_mutex) {
     unsafe {
         let ptr = __SQLITE3_MUTEX_ENTER.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4915,7 +4955,7 @@ pub unsafe fn sqlite3_mutex_enter(arg1: *mut sqlite3_mutex) {
 static __SQLITE3_MUTEX_FREE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_mutex_free(arg1: *mut sqlite3_mutex) {
+pub unsafe extern "C" fn sqlite3_mutex_free(arg1: *mut sqlite3_mutex) {
     unsafe {
         let ptr = __SQLITE3_MUTEX_FREE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4929,7 +4969,7 @@ pub unsafe fn sqlite3_mutex_free(arg1: *mut sqlite3_mutex) {
 static __SQLITE3_MUTEX_LEAVE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_mutex_leave(arg1: *mut sqlite3_mutex) {
+pub unsafe extern "C" fn sqlite3_mutex_leave(arg1: *mut sqlite3_mutex) {
     unsafe {
         let ptr = __SQLITE3_MUTEX_LEAVE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4943,7 +4983,9 @@ pub unsafe fn sqlite3_mutex_leave(arg1: *mut sqlite3_mutex) {
 static __SQLITE3_MUTEX_TRY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_mutex_try(arg1: *mut sqlite3_mutex) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_mutex_try(
+    arg1: *mut sqlite3_mutex,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_MUTEX_TRY.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4957,7 +4999,7 @@ pub unsafe fn sqlite3_mutex_try(arg1: *mut sqlite3_mutex) -> ::core::ffi::c_int 
 static __SQLITE3_OPEN_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_open_v2(
+pub unsafe extern "C" fn sqlite3_open_v2(
     arg1: *const ::core::ffi::c_char,
     arg2: *mut *mut sqlite3,
     arg3: ::core::ffi::c_int,
@@ -4979,7 +5021,9 @@ pub unsafe fn sqlite3_open_v2(
 static __SQLITE3_RELEASE_MEMORY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_release_memory(arg1: ::core::ffi::c_int) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_release_memory(
+    arg1: ::core::ffi::c_int,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_RELEASE_MEMORY.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -4993,7 +5037,7 @@ pub unsafe fn sqlite3_release_memory(arg1: ::core::ffi::c_int) -> ::core::ffi::c
 static __SQLITE3_RESULT_ERROR_NOMEM: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_error_nomem(arg1: *mut sqlite3_context) {
+pub unsafe extern "C" fn sqlite3_result_error_nomem(arg1: *mut sqlite3_context) {
     unsafe {
         let ptr = __SQLITE3_RESULT_ERROR_NOMEM
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5008,7 +5052,7 @@ pub unsafe fn sqlite3_result_error_nomem(arg1: *mut sqlite3_context) {
 static __SQLITE3_RESULT_ERROR_TOOBIG: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_error_toobig(arg1: *mut sqlite3_context) {
+pub unsafe extern "C" fn sqlite3_result_error_toobig(arg1: *mut sqlite3_context) {
     unsafe {
         let ptr = __SQLITE3_RESULT_ERROR_TOOBIG
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5023,7 +5067,7 @@ pub unsafe fn sqlite3_result_error_toobig(arg1: *mut sqlite3_context) {
 static __SQLITE3_SLEEP: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_sleep(arg1: ::core::ffi::c_int) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_sleep(arg1: ::core::ffi::c_int) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_SLEEP.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5037,7 +5081,7 @@ pub unsafe fn sqlite3_sleep(arg1: ::core::ffi::c_int) -> ::core::ffi::c_int {
 static __SQLITE3_SOFT_HEAP_LIMIT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_soft_heap_limit(arg1: ::core::ffi::c_int) {
+pub unsafe extern "C" fn sqlite3_soft_heap_limit(arg1: ::core::ffi::c_int) {
     unsafe {
         let ptr = __SQLITE3_SOFT_HEAP_LIMIT
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5052,7 +5096,9 @@ pub unsafe fn sqlite3_soft_heap_limit(arg1: ::core::ffi::c_int) {
 static __SQLITE3_VFS_FIND: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vfs_find(arg1: *const ::core::ffi::c_char) -> *mut sqlite3_vfs {
+pub unsafe extern "C" fn sqlite3_vfs_find(
+    arg1: *const ::core::ffi::c_char,
+) -> *mut sqlite3_vfs {
     unsafe {
         let ptr = __SQLITE3_VFS_FIND.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5066,7 +5112,7 @@ pub unsafe fn sqlite3_vfs_find(arg1: *const ::core::ffi::c_char) -> *mut sqlite3
 static __SQLITE3_VFS_REGISTER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vfs_register(
+pub unsafe extern "C" fn sqlite3_vfs_register(
     arg1: *mut sqlite3_vfs,
     arg2: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -5084,7 +5130,9 @@ pub unsafe fn sqlite3_vfs_register(
 static __SQLITE3_VFS_UNREGISTER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vfs_unregister(arg1: *mut sqlite3_vfs) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_vfs_unregister(
+    arg1: *mut sqlite3_vfs,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VFS_UNREGISTER.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5098,7 +5146,7 @@ pub unsafe fn sqlite3_vfs_unregister(arg1: *mut sqlite3_vfs) -> ::core::ffi::c_i
 static __SQLITE3_THREADSAFE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_threadsafe() -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_threadsafe() -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_THREADSAFE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5112,7 +5160,7 @@ pub unsafe fn sqlite3_threadsafe() -> ::core::ffi::c_int {
 static __SQLITE3_RESULT_ZEROBLOB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_zeroblob(
+pub unsafe extern "C" fn sqlite3_result_zeroblob(
     arg1: *mut sqlite3_context,
     arg2: ::core::ffi::c_int,
 ) {
@@ -5131,7 +5179,7 @@ pub unsafe fn sqlite3_result_zeroblob(
 static __SQLITE3_RESULT_ERROR_CODE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_error_code(
+pub unsafe extern "C" fn sqlite3_result_error_code(
     arg1: *mut sqlite3_context,
     arg2: ::core::ffi::c_int,
 ) {
@@ -5150,7 +5198,7 @@ pub unsafe fn sqlite3_result_error_code(
 static __SQLITE3_RANDOMNESS: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_randomness(
+pub unsafe extern "C" fn sqlite3_randomness(
     arg1: ::core::ffi::c_int,
     arg2: *mut ::core::ffi::c_void,
 ) {
@@ -5168,7 +5216,9 @@ pub unsafe fn sqlite3_randomness(
 static __SQLITE3_CONTEXT_DB_HANDLE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_context_db_handle(arg1: *mut sqlite3_context) -> *mut sqlite3 {
+pub unsafe extern "C" fn sqlite3_context_db_handle(
+    arg1: *mut sqlite3_context,
+) -> *mut sqlite3 {
     unsafe {
         let ptr = __SQLITE3_CONTEXT_DB_HANDLE
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5183,7 +5233,7 @@ pub unsafe fn sqlite3_context_db_handle(arg1: *mut sqlite3_context) -> *mut sqli
 static __SQLITE3_EXTENDED_RESULT_CODES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_extended_result_codes(
+pub unsafe extern "C" fn sqlite3_extended_result_codes(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -5202,7 +5252,7 @@ pub unsafe fn sqlite3_extended_result_codes(
 static __SQLITE3_LIMIT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_limit(
+pub unsafe extern "C" fn sqlite3_limit(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
     arg3: ::core::ffi::c_int,
@@ -5222,7 +5272,7 @@ pub unsafe fn sqlite3_limit(
 static __SQLITE3_NEXT_STMT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_next_stmt(
+pub unsafe extern "C" fn sqlite3_next_stmt(
     arg1: *mut sqlite3,
     arg2: *mut sqlite3_stmt,
 ) -> *mut sqlite3_stmt {
@@ -5240,7 +5290,9 @@ pub unsafe fn sqlite3_next_stmt(
 static __SQLITE3_SQL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_sql(arg1: *mut sqlite3_stmt) -> *const ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_sql(
+    arg1: *mut sqlite3_stmt,
+) -> *const ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_SQL.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5254,7 +5306,7 @@ pub unsafe fn sqlite3_sql(arg1: *mut sqlite3_stmt) -> *const ::core::ffi::c_char
 static __SQLITE3_STATUS: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_status(
+pub unsafe extern "C" fn sqlite3_status(
     arg1: ::core::ffi::c_int,
     arg2: *mut ::core::ffi::c_int,
     arg3: *mut ::core::ffi::c_int,
@@ -5276,7 +5328,9 @@ pub unsafe fn sqlite3_status(
 static __SQLITE3_BACKUP_FINISH: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_backup_finish(arg1: *mut sqlite3_backup) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_backup_finish(
+    arg1: *mut sqlite3_backup,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_BACKUP_FINISH.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5290,7 +5344,7 @@ pub unsafe fn sqlite3_backup_finish(arg1: *mut sqlite3_backup) -> ::core::ffi::c
 static __SQLITE3_BACKUP_INIT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_backup_init(
+pub unsafe extern "C" fn sqlite3_backup_init(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *mut sqlite3,
@@ -5312,7 +5366,9 @@ pub unsafe fn sqlite3_backup_init(
 static __SQLITE3_BACKUP_PAGECOUNT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_backup_pagecount(arg1: *mut sqlite3_backup) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_backup_pagecount(
+    arg1: *mut sqlite3_backup,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_BACKUP_PAGECOUNT
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5327,7 +5383,9 @@ pub unsafe fn sqlite3_backup_pagecount(arg1: *mut sqlite3_backup) -> ::core::ffi
 static __SQLITE3_BACKUP_REMAINING: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_backup_remaining(arg1: *mut sqlite3_backup) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_backup_remaining(
+    arg1: *mut sqlite3_backup,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_BACKUP_REMAINING
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5342,7 +5400,7 @@ pub unsafe fn sqlite3_backup_remaining(arg1: *mut sqlite3_backup) -> ::core::ffi
 static __SQLITE3_BACKUP_STEP: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_backup_step(
+pub unsafe extern "C" fn sqlite3_backup_step(
     arg1: *mut sqlite3_backup,
     arg2: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -5360,7 +5418,7 @@ pub unsafe fn sqlite3_backup_step(
 static __SQLITE3_COMPILEOPTION_GET: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_compileoption_get(
+pub unsafe extern "C" fn sqlite3_compileoption_get(
     arg1: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
     unsafe {
@@ -5377,7 +5435,7 @@ pub unsafe fn sqlite3_compileoption_get(
 static __SQLITE3_COMPILEOPTION_USED: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_compileoption_used(
+pub unsafe extern "C" fn sqlite3_compileoption_used(
     arg1: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
     unsafe {
@@ -5394,7 +5452,7 @@ pub unsafe fn sqlite3_compileoption_used(
 static __SQLITE3_CREATE_FUNCTION_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_create_function_v2(
+pub unsafe extern "C" fn sqlite3_create_function_v2(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -5457,7 +5515,7 @@ pub unsafe fn sqlite3_create_function_v2(
 static __SQLITE3_DB_CONFIG: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_config(
+pub unsafe extern "C" fn sqlite3_db_config(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
     arg3: ::core::ffi::c_int,
@@ -5478,7 +5536,7 @@ pub unsafe fn sqlite3_db_config(
 static __SQLITE3_DB_MUTEX: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_mutex(arg1: *mut sqlite3) -> *mut sqlite3_mutex {
+pub unsafe extern "C" fn sqlite3_db_mutex(arg1: *mut sqlite3) -> *mut sqlite3_mutex {
     unsafe {
         let ptr = __SQLITE3_DB_MUTEX.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5492,7 +5550,7 @@ pub unsafe fn sqlite3_db_mutex(arg1: *mut sqlite3) -> *mut sqlite3_mutex {
 static __SQLITE3_DB_STATUS: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_status(
+pub unsafe extern "C" fn sqlite3_db_status(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
     arg3: *mut ::core::ffi::c_int,
@@ -5516,7 +5574,9 @@ pub unsafe fn sqlite3_db_status(
 static __SQLITE3_EXTENDED_ERRCODE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_extended_errcode(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_extended_errcode(
+    arg1: *mut sqlite3,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_EXTENDED_ERRCODE
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5531,7 +5591,7 @@ pub unsafe fn sqlite3_extended_errcode(arg1: *mut sqlite3) -> ::core::ffi::c_int
 static __SQLITE3_LOG: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_log(
+pub unsafe extern "C" fn sqlite3_log(
     arg1: ::core::ffi::c_int,
     arg2: *const ::core::ffi::c_char,
     arg3: *const ::core::ffi::c_char,
@@ -5551,7 +5611,9 @@ pub unsafe fn sqlite3_log(
 static __SQLITE3_SOFT_HEAP_LIMIT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_soft_heap_limit64(arg1: sqlite3_int64) -> sqlite3_int64 {
+pub unsafe extern "C" fn sqlite3_soft_heap_limit64(
+    arg1: sqlite3_int64,
+) -> sqlite3_int64 {
     unsafe {
         let ptr = __SQLITE3_SOFT_HEAP_LIMIT64
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5566,7 +5628,7 @@ pub unsafe fn sqlite3_soft_heap_limit64(arg1: sqlite3_int64) -> sqlite3_int64 {
 static __SQLITE3_SOURCEID: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_sourceid() -> *const ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_sourceid() -> *const ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_SOURCEID.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5580,7 +5642,7 @@ pub unsafe fn sqlite3_sourceid() -> *const ::core::ffi::c_char {
 static __SQLITE3_STMT_STATUS: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_stmt_status(
+pub unsafe extern "C" fn sqlite3_stmt_status(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: ::core::ffi::c_int,
@@ -5600,7 +5662,7 @@ pub unsafe fn sqlite3_stmt_status(
 static __SQLITE3_STRNICMP: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_strnicmp(
+pub unsafe extern "C" fn sqlite3_strnicmp(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -5620,7 +5682,7 @@ pub unsafe fn sqlite3_strnicmp(
 static __SQLITE3_UNLOCK_NOTIFY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_unlock_notify(
+pub unsafe extern "C" fn sqlite3_unlock_notify(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(
@@ -5650,7 +5712,7 @@ pub unsafe fn sqlite3_unlock_notify(
 static __SQLITE3_WAL_AUTOCHECKPOINT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_wal_autocheckpoint(
+pub unsafe extern "C" fn sqlite3_wal_autocheckpoint(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -5669,7 +5731,7 @@ pub unsafe fn sqlite3_wal_autocheckpoint(
 static __SQLITE3_WAL_CHECKPOINT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_wal_checkpoint(
+pub unsafe extern "C" fn sqlite3_wal_checkpoint(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -5687,7 +5749,7 @@ pub unsafe fn sqlite3_wal_checkpoint(
 static __SQLITE3_WAL_HOOK: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_wal_hook(
+pub unsafe extern "C" fn sqlite3_wal_hook(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(
@@ -5721,7 +5783,7 @@ pub unsafe fn sqlite3_wal_hook(
 static __SQLITE3_BLOB_REOPEN: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_blob_reopen(
+pub unsafe extern "C" fn sqlite3_blob_reopen(
     arg1: *mut sqlite3_blob,
     arg2: sqlite3_int64,
 ) -> ::core::ffi::c_int {
@@ -5739,7 +5801,7 @@ pub unsafe fn sqlite3_blob_reopen(
 static __SQLITE3_VTAB_CONFIG: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_config(
+pub unsafe extern "C" fn sqlite3_vtab_config(
     arg1: *mut sqlite3,
     op: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -5758,7 +5820,9 @@ pub unsafe fn sqlite3_vtab_config(
 static __SQLITE3_VTAB_ON_CONFLICT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_on_conflict(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_vtab_on_conflict(
+    arg1: *mut sqlite3,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VTAB_ON_CONFLICT
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5773,7 +5837,7 @@ pub unsafe fn sqlite3_vtab_on_conflict(arg1: *mut sqlite3) -> ::core::ffi::c_int
 static __SQLITE3_DB_FILENAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_filename(
+pub unsafe extern "C" fn sqlite3_db_filename(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
 ) -> *const ::core::ffi::c_char {
@@ -5791,7 +5855,7 @@ pub unsafe fn sqlite3_db_filename(
 static __SQLITE3_DB_READONLY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_readonly(
+pub unsafe extern "C" fn sqlite3_db_readonly(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -5809,7 +5873,9 @@ pub unsafe fn sqlite3_db_readonly(
 static __SQLITE3_DB_RELEASE_MEMORY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_release_memory(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_db_release_memory(
+    arg1: *mut sqlite3,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_DB_RELEASE_MEMORY
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -5824,7 +5890,9 @@ pub unsafe fn sqlite3_db_release_memory(arg1: *mut sqlite3) -> ::core::ffi::c_in
 static __SQLITE3_ERRSTR: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_errstr(arg1: ::core::ffi::c_int) -> *const ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_errstr(
+    arg1: ::core::ffi::c_int,
+) -> *const ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_ERRSTR.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5838,7 +5906,9 @@ pub unsafe fn sqlite3_errstr(arg1: ::core::ffi::c_int) -> *const ::core::ffi::c_
 static __SQLITE3_STMT_BUSY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_stmt_busy(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_stmt_busy(
+    arg1: *mut sqlite3_stmt,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_STMT_BUSY.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5852,7 +5922,9 @@ pub unsafe fn sqlite3_stmt_busy(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
 static __SQLITE3_STMT_READONLY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_stmt_readonly(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_stmt_readonly(
+    arg1: *mut sqlite3_stmt,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_STMT_READONLY.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -5866,7 +5938,7 @@ pub unsafe fn sqlite3_stmt_readonly(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_i
 static __SQLITE3_STRICMP: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_stricmp(
+pub unsafe extern "C" fn sqlite3_stricmp(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -5884,7 +5956,7 @@ pub unsafe fn sqlite3_stricmp(
 static __SQLITE3_URI_BOOLEAN: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_uri_boolean(
+pub unsafe extern "C" fn sqlite3_uri_boolean(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -5904,7 +5976,7 @@ pub unsafe fn sqlite3_uri_boolean(
 static __SQLITE3_URI_INT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_uri_int64(
+pub unsafe extern "C" fn sqlite3_uri_int64(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
     arg3: sqlite3_int64,
@@ -5924,7 +5996,7 @@ pub unsafe fn sqlite3_uri_int64(
 static __SQLITE3_URI_PARAMETER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_uri_parameter(
+pub unsafe extern "C" fn sqlite3_uri_parameter(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
 ) -> *const ::core::ffi::c_char {
@@ -5942,7 +6014,7 @@ pub unsafe fn sqlite3_uri_parameter(
 static __SQLITE3_WAL_CHECKPOINT_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_wal_checkpoint_v2(
+pub unsafe extern "C" fn sqlite3_wal_checkpoint_v2(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -5967,7 +6039,7 @@ pub unsafe fn sqlite3_wal_checkpoint_v2(
 static __SQLITE3_AUTO_EXTENSION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_auto_extension(
+pub unsafe extern "C" fn sqlite3_auto_extension(
     arg1: ::core::option::Option<unsafe extern "C" fn()>,
 ) -> ::core::ffi::c_int {
     unsafe {
@@ -5983,7 +6055,7 @@ pub unsafe fn sqlite3_auto_extension(
 static __SQLITE3_BIND_BLOB64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_blob64(
+pub unsafe extern "C" fn sqlite3_bind_blob64(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *const ::core::ffi::c_void,
@@ -6009,7 +6081,7 @@ pub unsafe fn sqlite3_bind_blob64(
 static __SQLITE3_BIND_TEXT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_text64(
+pub unsafe extern "C" fn sqlite3_bind_text64(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *const ::core::ffi::c_char,
@@ -6037,7 +6109,7 @@ pub unsafe fn sqlite3_bind_text64(
 static __SQLITE3_CANCEL_AUTO_EXTENSION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_cancel_auto_extension(
+pub unsafe extern "C" fn sqlite3_cancel_auto_extension(
     arg1: ::core::option::Option<unsafe extern "C" fn()>,
 ) -> ::core::ffi::c_int {
     unsafe {
@@ -6054,7 +6126,7 @@ pub unsafe fn sqlite3_cancel_auto_extension(
 static __SQLITE3_LOAD_EXTENSION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_load_extension(
+pub unsafe extern "C" fn sqlite3_load_extension(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *const ::core::ffi::c_char,
@@ -6076,7 +6148,9 @@ pub unsafe fn sqlite3_load_extension(
 static __SQLITE3_MALLOC64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_malloc64(arg1: sqlite3_uint64) -> *mut ::core::ffi::c_void {
+pub unsafe extern "C" fn sqlite3_malloc64(
+    arg1: sqlite3_uint64,
+) -> *mut ::core::ffi::c_void {
     unsafe {
         let ptr = __SQLITE3_MALLOC64.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6090,7 +6164,9 @@ pub unsafe fn sqlite3_malloc64(arg1: sqlite3_uint64) -> *mut ::core::ffi::c_void
 static __SQLITE3_MSIZE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_msize(arg1: *mut ::core::ffi::c_void) -> sqlite3_uint64 {
+pub unsafe extern "C" fn sqlite3_msize(
+    arg1: *mut ::core::ffi::c_void,
+) -> sqlite3_uint64 {
     unsafe {
         let ptr = __SQLITE3_MSIZE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6104,7 +6180,7 @@ pub unsafe fn sqlite3_msize(arg1: *mut ::core::ffi::c_void) -> sqlite3_uint64 {
 static __SQLITE3_REALLOC64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_realloc64(
+pub unsafe extern "C" fn sqlite3_realloc64(
     arg1: *mut ::core::ffi::c_void,
     arg2: sqlite3_uint64,
 ) -> *mut ::core::ffi::c_void {
@@ -6122,7 +6198,7 @@ pub unsafe fn sqlite3_realloc64(
 static __SQLITE3_RESET_AUTO_EXTENSION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_reset_auto_extension() {
+pub unsafe extern "C" fn sqlite3_reset_auto_extension() {
     unsafe {
         let ptr = __SQLITE3_RESET_AUTO_EXTENSION
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -6135,7 +6211,7 @@ pub unsafe fn sqlite3_reset_auto_extension() {
 static __SQLITE3_RESULT_BLOB64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_blob64(
+pub unsafe extern "C" fn sqlite3_result_blob64(
     arg1: *mut sqlite3_context,
     arg2: *const ::core::ffi::c_void,
     arg3: sqlite3_uint64,
@@ -6159,7 +6235,7 @@ pub unsafe fn sqlite3_result_blob64(
 static __SQLITE3_RESULT_TEXT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_text64(
+pub unsafe extern "C" fn sqlite3_result_text64(
     arg1: *mut sqlite3_context,
     arg2: *const ::core::ffi::c_char,
     arg3: sqlite3_uint64,
@@ -6185,7 +6261,7 @@ pub unsafe fn sqlite3_result_text64(
 static __SQLITE3_STRGLOB: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_strglob(
+pub unsafe extern "C" fn sqlite3_strglob(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -6203,7 +6279,9 @@ pub unsafe fn sqlite3_strglob(
 static __SQLITE3_VALUE_DUP: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_dup(arg1: *const sqlite3_value) -> *mut sqlite3_value {
+pub unsafe extern "C" fn sqlite3_value_dup(
+    arg1: *const sqlite3_value,
+) -> *mut sqlite3_value {
     unsafe {
         let ptr = __SQLITE3_VALUE_DUP.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6217,7 +6295,7 @@ pub unsafe fn sqlite3_value_dup(arg1: *const sqlite3_value) -> *mut sqlite3_valu
 static __SQLITE3_VALUE_FREE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_free(arg1: *mut sqlite3_value) {
+pub unsafe extern "C" fn sqlite3_value_free(arg1: *mut sqlite3_value) {
     unsafe {
         let ptr = __SQLITE3_VALUE_FREE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6231,7 +6309,7 @@ pub unsafe fn sqlite3_value_free(arg1: *mut sqlite3_value) {
 static __SQLITE3_RESULT_ZEROBLOB64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_zeroblob64(
+pub unsafe extern "C" fn sqlite3_result_zeroblob64(
     arg1: *mut sqlite3_context,
     arg2: sqlite3_uint64,
 ) -> ::core::ffi::c_int {
@@ -6250,7 +6328,7 @@ pub unsafe fn sqlite3_result_zeroblob64(
 static __SQLITE3_BIND_ZEROBLOB64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_zeroblob64(
+pub unsafe extern "C" fn sqlite3_bind_zeroblob64(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: sqlite3_uint64,
@@ -6271,7 +6349,9 @@ pub unsafe fn sqlite3_bind_zeroblob64(
 static __SQLITE3_VALUE_SUBTYPE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_subtype(arg1: *mut sqlite3_value) -> ::core::ffi::c_uint {
+pub unsafe extern "C" fn sqlite3_value_subtype(
+    arg1: *mut sqlite3_value,
+) -> ::core::ffi::c_uint {
     unsafe {
         let ptr = __SQLITE3_VALUE_SUBTYPE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6285,7 +6365,7 @@ pub unsafe fn sqlite3_value_subtype(arg1: *mut sqlite3_value) -> ::core::ffi::c_
 static __SQLITE3_RESULT_SUBTYPE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_subtype(
+pub unsafe extern "C" fn sqlite3_result_subtype(
     arg1: *mut sqlite3_context,
     arg2: ::core::ffi::c_uint,
 ) {
@@ -6303,7 +6383,7 @@ pub unsafe fn sqlite3_result_subtype(
 static __SQLITE3_STATUS64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_status64(
+pub unsafe extern "C" fn sqlite3_status64(
     arg1: ::core::ffi::c_int,
     arg2: *mut sqlite3_int64,
     arg3: *mut sqlite3_int64,
@@ -6325,7 +6405,7 @@ pub unsafe fn sqlite3_status64(
 static __SQLITE3_STRLIKE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_strlike(
+pub unsafe extern "C" fn sqlite3_strlike(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_uint,
@@ -6345,7 +6425,9 @@ pub unsafe fn sqlite3_strlike(
 static __SQLITE3_DB_CACHEFLUSH: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_cacheflush(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_db_cacheflush(
+    arg1: *mut sqlite3,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_DB_CACHEFLUSH.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6359,7 +6441,7 @@ pub unsafe fn sqlite3_db_cacheflush(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_SYSTEM_ERRNO: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_system_errno(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_system_errno(arg1: *mut sqlite3) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_SYSTEM_ERRNO.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6373,7 +6455,7 @@ pub unsafe fn sqlite3_system_errno(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_TRACE_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_trace_v2(
+pub unsafe extern "C" fn sqlite3_trace_v2(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_uint,
     arg3: ::core::option::Option<
@@ -6409,7 +6491,9 @@ pub unsafe fn sqlite3_trace_v2(
 static __SQLITE3_EXPANDED_SQL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_expanded_sql(arg1: *mut sqlite3_stmt) -> *mut ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_expanded_sql(
+    arg1: *mut sqlite3_stmt,
+) -> *mut ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_EXPANDED_SQL.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6423,7 +6507,10 @@ pub unsafe fn sqlite3_expanded_sql(arg1: *mut sqlite3_stmt) -> *mut ::core::ffi:
 static __SQLITE3_SET_LAST_INSERT_ROWID: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_set_last_insert_rowid(arg1: *mut sqlite3, arg2: sqlite3_int64) {
+pub unsafe extern "C" fn sqlite3_set_last_insert_rowid(
+    arg1: *mut sqlite3,
+    arg2: sqlite3_int64,
+) {
     unsafe {
         let ptr = __SQLITE3_SET_LAST_INSERT_ROWID
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -6438,7 +6525,7 @@ pub unsafe fn sqlite3_set_last_insert_rowid(arg1: *mut sqlite3, arg2: sqlite3_in
 static __SQLITE3_PREPARE_V3: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_prepare_v3(
+pub unsafe extern "C" fn sqlite3_prepare_v3(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -6464,7 +6551,7 @@ pub unsafe fn sqlite3_prepare_v3(
 static __SQLITE3_BIND_POINTER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_bind_pointer(
+pub unsafe extern "C" fn sqlite3_bind_pointer(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *mut ::core::ffi::c_void,
@@ -6490,7 +6577,7 @@ pub unsafe fn sqlite3_bind_pointer(
 static __SQLITE3_RESULT_POINTER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_pointer(
+pub unsafe extern "C" fn sqlite3_result_pointer(
     arg1: *mut sqlite3_context,
     arg2: *mut ::core::ffi::c_void,
     arg3: *const ::core::ffi::c_char,
@@ -6514,7 +6601,7 @@ pub unsafe fn sqlite3_result_pointer(
 static __SQLITE3_VALUE_POINTER: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_pointer(
+pub unsafe extern "C" fn sqlite3_value_pointer(
     arg1: *mut sqlite3_value,
     arg2: *const ::core::ffi::c_char,
 ) -> *mut ::core::ffi::c_void {
@@ -6532,7 +6619,9 @@ pub unsafe fn sqlite3_value_pointer(
 static __SQLITE3_VTAB_NOCHANGE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_nochange(arg1: *mut sqlite3_context) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_vtab_nochange(
+    arg1: *mut sqlite3_context,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VTAB_NOCHANGE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6546,7 +6635,9 @@ pub unsafe fn sqlite3_vtab_nochange(arg1: *mut sqlite3_context) -> ::core::ffi::
 static __SQLITE3_VALUE_NOCHANGE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_nochange(arg1: *mut sqlite3_value) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_value_nochange(
+    arg1: *mut sqlite3_value,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VALUE_NOCHANGE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6560,7 +6651,7 @@ pub unsafe fn sqlite3_value_nochange(arg1: *mut sqlite3_value) -> ::core::ffi::c
 static __SQLITE3_VTAB_COLLATION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_collation(
+pub unsafe extern "C" fn sqlite3_vtab_collation(
     arg1: *mut sqlite3_index_info,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -6578,7 +6669,7 @@ pub unsafe fn sqlite3_vtab_collation(
 static __SQLITE3_KEYWORD_COUNT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_keyword_count() -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_keyword_count() -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_KEYWORD_COUNT.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6592,7 +6683,7 @@ pub unsafe fn sqlite3_keyword_count() -> ::core::ffi::c_int {
 static __SQLITE3_KEYWORD_NAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_keyword_name(
+pub unsafe extern "C" fn sqlite3_keyword_name(
     arg1: ::core::ffi::c_int,
     arg2: *mut *const ::core::ffi::c_char,
     arg3: *mut ::core::ffi::c_int,
@@ -6612,7 +6703,7 @@ pub unsafe fn sqlite3_keyword_name(
 static __SQLITE3_KEYWORD_CHECK: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_keyword_check(
+pub unsafe extern "C" fn sqlite3_keyword_check(
     arg1: *const ::core::ffi::c_char,
     arg2: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -6630,7 +6721,7 @@ pub unsafe fn sqlite3_keyword_check(
 static __SQLITE3_STR_NEW: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_new(arg1: *mut sqlite3) -> *mut sqlite3_str {
+pub unsafe extern "C" fn sqlite3_str_new(arg1: *mut sqlite3) -> *mut sqlite3_str {
     unsafe {
         let ptr = __SQLITE3_STR_NEW.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6644,7 +6735,9 @@ pub unsafe fn sqlite3_str_new(arg1: *mut sqlite3) -> *mut sqlite3_str {
 static __SQLITE3_STR_FINISH: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_finish(arg1: *mut sqlite3_str) -> *mut ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_str_finish(
+    arg1: *mut sqlite3_str,
+) -> *mut ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_STR_FINISH.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6658,7 +6751,7 @@ pub unsafe fn sqlite3_str_finish(arg1: *mut sqlite3_str) -> *mut ::core::ffi::c_
 static __SQLITE3_STR_APPEND: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_append(
+pub unsafe extern "C" fn sqlite3_str_append(
     arg1: *mut sqlite3_str,
     zIn: *const ::core::ffi::c_char,
     N: ::core::ffi::c_int,
@@ -6678,7 +6771,7 @@ pub unsafe fn sqlite3_str_append(
 static __SQLITE3_STR_APPENDALL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_appendall(
+pub unsafe extern "C" fn sqlite3_str_appendall(
     arg1: *mut sqlite3_str,
     zIn: *const ::core::ffi::c_char,
 ) {
@@ -6696,7 +6789,7 @@ pub unsafe fn sqlite3_str_appendall(
 static __SQLITE3_STR_APPENDCHAR: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_appendchar(
+pub unsafe extern "C" fn sqlite3_str_appendchar(
     arg1: *mut sqlite3_str,
     N: ::core::ffi::c_int,
     C: ::core::ffi::c_char,
@@ -6716,7 +6809,7 @@ pub unsafe fn sqlite3_str_appendchar(
 static __SQLITE3_STR_RESET: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_reset(arg1: *mut sqlite3_str) {
+pub unsafe extern "C" fn sqlite3_str_reset(arg1: *mut sqlite3_str) {
     unsafe {
         let ptr = __SQLITE3_STR_RESET.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6730,7 +6823,9 @@ pub unsafe fn sqlite3_str_reset(arg1: *mut sqlite3_str) {
 static __SQLITE3_STR_ERRCODE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_errcode(arg1: *mut sqlite3_str) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_str_errcode(
+    arg1: *mut sqlite3_str,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_STR_ERRCODE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6744,7 +6839,9 @@ pub unsafe fn sqlite3_str_errcode(arg1: *mut sqlite3_str) -> ::core::ffi::c_int 
 static __SQLITE3_STR_LENGTH: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_length(arg1: *mut sqlite3_str) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_str_length(
+    arg1: *mut sqlite3_str,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_STR_LENGTH.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6758,7 +6855,9 @@ pub unsafe fn sqlite3_str_length(arg1: *mut sqlite3_str) -> ::core::ffi::c_int {
 static __SQLITE3_STR_VALUE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_value(arg1: *mut sqlite3_str) -> *mut ::core::ffi::c_char {
+pub unsafe extern "C" fn sqlite3_str_value(
+    arg1: *mut sqlite3_str,
+) -> *mut ::core::ffi::c_char {
     unsafe {
         let ptr = __SQLITE3_STR_VALUE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6772,7 +6871,7 @@ pub unsafe fn sqlite3_str_value(arg1: *mut sqlite3_str) -> *mut ::core::ffi::c_c
 static __SQLITE3_CREATE_WINDOW_FUNCTION: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_create_window_function(
+pub unsafe extern "C" fn sqlite3_create_window_function(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: ::core::ffi::c_int,
@@ -6839,7 +6938,7 @@ pub unsafe fn sqlite3_create_window_function(
 static __SQLITE3_NORMALIZED_SQL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_normalized_sql(
+pub unsafe extern "C" fn sqlite3_normalized_sql(
     arg1: *mut sqlite3_stmt,
 ) -> *const ::core::ffi::c_char {
     unsafe {
@@ -6855,7 +6954,9 @@ pub unsafe fn sqlite3_normalized_sql(
 static __SQLITE3_STMT_ISEXPLAIN: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_stmt_isexplain(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_stmt_isexplain(
+    arg1: *mut sqlite3_stmt,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_STMT_ISEXPLAIN.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6869,7 +6970,9 @@ pub unsafe fn sqlite3_stmt_isexplain(arg1: *mut sqlite3_stmt) -> ::core::ffi::c_
 static __SQLITE3_VALUE_FROMBIND: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_frombind(arg1: *mut sqlite3_value) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_value_frombind(
+    arg1: *mut sqlite3_value,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VALUE_FROMBIND.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -6883,7 +6986,7 @@ pub unsafe fn sqlite3_value_frombind(arg1: *mut sqlite3_value) -> ::core::ffi::c
 static __SQLITE3_DROP_MODULES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_drop_modules(
+pub unsafe extern "C" fn sqlite3_drop_modules(
     arg1: *mut sqlite3,
     arg2: *mut *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -6901,7 +7004,9 @@ pub unsafe fn sqlite3_drop_modules(
 static __SQLITE3_HARD_HEAP_LIMIT64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_hard_heap_limit64(arg1: sqlite3_int64) -> sqlite3_int64 {
+pub unsafe extern "C" fn sqlite3_hard_heap_limit64(
+    arg1: sqlite3_int64,
+) -> sqlite3_int64 {
     unsafe {
         let ptr = __SQLITE3_HARD_HEAP_LIMIT64
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -6916,7 +7021,7 @@ pub unsafe fn sqlite3_hard_heap_limit64(arg1: sqlite3_int64) -> sqlite3_int64 {
 static __SQLITE3_URI_KEY: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_uri_key(
+pub unsafe extern "C" fn sqlite3_uri_key(
     arg1: *const ::core::ffi::c_char,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -6934,7 +7039,7 @@ pub unsafe fn sqlite3_uri_key(
 static __SQLITE3_FILENAME_DATABASE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_filename_database(
+pub unsafe extern "C" fn sqlite3_filename_database(
     arg1: *const ::core::ffi::c_char,
 ) -> *const ::core::ffi::c_char {
     unsafe {
@@ -6951,7 +7056,7 @@ pub unsafe fn sqlite3_filename_database(
 static __SQLITE3_FILENAME_JOURNAL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_filename_journal(
+pub unsafe extern "C" fn sqlite3_filename_journal(
     arg1: *const ::core::ffi::c_char,
 ) -> *const ::core::ffi::c_char {
     unsafe {
@@ -6968,7 +7073,7 @@ pub unsafe fn sqlite3_filename_journal(
 static __SQLITE3_FILENAME_WAL: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_filename_wal(
+pub unsafe extern "C" fn sqlite3_filename_wal(
     arg1: *const ::core::ffi::c_char,
 ) -> *const ::core::ffi::c_char {
     unsafe {
@@ -6984,7 +7089,7 @@ pub unsafe fn sqlite3_filename_wal(
 static __SQLITE3_CREATE_FILENAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_create_filename(
+pub unsafe extern "C" fn sqlite3_create_filename(
     arg1: *const ::core::ffi::c_char,
     arg2: *const ::core::ffi::c_char,
     arg3: *const ::core::ffi::c_char,
@@ -7009,7 +7114,7 @@ pub unsafe fn sqlite3_create_filename(
 static __SQLITE3_FREE_FILENAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_free_filename(arg1: *const ::core::ffi::c_char) {
+pub unsafe extern "C" fn sqlite3_free_filename(arg1: *const ::core::ffi::c_char) {
     unsafe {
         let ptr = __SQLITE3_FREE_FILENAME.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7023,7 +7128,7 @@ pub unsafe fn sqlite3_free_filename(arg1: *const ::core::ffi::c_char) {
 static __SQLITE3_DATABASE_FILE_OBJECT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_database_file_object(
+pub unsafe extern "C" fn sqlite3_database_file_object(
     arg1: *const ::core::ffi::c_char,
 ) -> *mut sqlite3_file {
     unsafe {
@@ -7040,7 +7145,7 @@ pub unsafe fn sqlite3_database_file_object(
 static __SQLITE3_TXN_STATE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_txn_state(
+pub unsafe extern "C" fn sqlite3_txn_state(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
 ) -> ::core::ffi::c_int {
@@ -7058,7 +7163,7 @@ pub unsafe fn sqlite3_txn_state(
 static __SQLITE3_CHANGES64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_changes64(arg1: *mut sqlite3) -> sqlite3_int64 {
+pub unsafe extern "C" fn sqlite3_changes64(arg1: *mut sqlite3) -> sqlite3_int64 {
     unsafe {
         let ptr = __SQLITE3_CHANGES64.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7072,7 +7177,7 @@ pub unsafe fn sqlite3_changes64(arg1: *mut sqlite3) -> sqlite3_int64 {
 static __SQLITE3_TOTAL_CHANGES64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_total_changes64(arg1: *mut sqlite3) -> sqlite3_int64 {
+pub unsafe extern "C" fn sqlite3_total_changes64(arg1: *mut sqlite3) -> sqlite3_int64 {
     unsafe {
         let ptr = __SQLITE3_TOTAL_CHANGES64
             .load(::core::sync::atomic::Ordering::Acquire);
@@ -7087,7 +7192,7 @@ pub unsafe fn sqlite3_total_changes64(arg1: *mut sqlite3) -> sqlite3_int64 {
 static __SQLITE3_AUTOVACUUM_PAGES: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_autovacuum_pages(
+pub unsafe extern "C" fn sqlite3_autovacuum_pages(
     arg1: *mut sqlite3,
     arg2: ::core::option::Option<
         unsafe extern "C" fn(
@@ -7128,7 +7233,7 @@ pub unsafe fn sqlite3_autovacuum_pages(
 static __SQLITE3_ERROR_OFFSET: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_error_offset(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_error_offset(arg1: *mut sqlite3) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_ERROR_OFFSET.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7142,7 +7247,7 @@ pub unsafe fn sqlite3_error_offset(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_VTAB_RHS_VALUE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_rhs_value(
+pub unsafe extern "C" fn sqlite3_vtab_rhs_value(
     arg1: *mut sqlite3_index_info,
     arg2: ::core::ffi::c_int,
     arg3: *mut *mut sqlite3_value,
@@ -7162,7 +7267,7 @@ pub unsafe fn sqlite3_vtab_rhs_value(
 static __SQLITE3_VTAB_DISTINCT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_distinct(
+pub unsafe extern "C" fn sqlite3_vtab_distinct(
     arg1: *mut sqlite3_index_info,
 ) -> ::core::ffi::c_int {
     unsafe {
@@ -7178,7 +7283,7 @@ pub unsafe fn sqlite3_vtab_distinct(
 static __SQLITE3_VTAB_IN: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_in(
+pub unsafe extern "C" fn sqlite3_vtab_in(
     arg1: *mut sqlite3_index_info,
     arg2: ::core::ffi::c_int,
     arg3: ::core::ffi::c_int,
@@ -7198,7 +7303,7 @@ pub unsafe fn sqlite3_vtab_in(
 static __SQLITE3_VTAB_IN_FIRST: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_in_first(
+pub unsafe extern "C" fn sqlite3_vtab_in_first(
     arg1: *mut sqlite3_value,
     arg2: *mut *mut sqlite3_value,
 ) -> ::core::ffi::c_int {
@@ -7216,7 +7321,7 @@ pub unsafe fn sqlite3_vtab_in_first(
 static __SQLITE3_VTAB_IN_NEXT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_vtab_in_next(
+pub unsafe extern "C" fn sqlite3_vtab_in_next(
     arg1: *mut sqlite3_value,
     arg2: *mut *mut sqlite3_value,
 ) -> ::core::ffi::c_int {
@@ -7234,7 +7339,7 @@ pub unsafe fn sqlite3_vtab_in_next(
 static __SQLITE3_DESERIALIZE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_deserialize(
+pub unsafe extern "C" fn sqlite3_deserialize(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *mut ::core::ffi::c_uchar,
@@ -7260,7 +7365,7 @@ pub unsafe fn sqlite3_deserialize(
 static __SQLITE3_SERIALIZE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_serialize(
+pub unsafe extern "C" fn sqlite3_serialize(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *mut sqlite3_int64,
@@ -7282,7 +7387,7 @@ pub unsafe fn sqlite3_serialize(
 static __SQLITE3_DB_NAME: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_name(
+pub unsafe extern "C" fn sqlite3_db_name(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
 ) -> *const ::core::ffi::c_char {
@@ -7300,7 +7405,9 @@ pub unsafe fn sqlite3_db_name(
 static __SQLITE3_VALUE_ENCODING: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_value_encoding(arg1: *mut sqlite3_value) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_value_encoding(
+    arg1: *mut sqlite3_value,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_VALUE_ENCODING.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7314,7 +7421,9 @@ pub unsafe fn sqlite3_value_encoding(arg1: *mut sqlite3_value) -> ::core::ffi::c
 static __SQLITE3_IS_INTERRUPTED: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_is_interrupted(arg1: *mut sqlite3) -> ::core::ffi::c_int {
+pub unsafe extern "C" fn sqlite3_is_interrupted(
+    arg1: *mut sqlite3,
+) -> ::core::ffi::c_int {
     unsafe {
         let ptr = __SQLITE3_IS_INTERRUPTED.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7328,7 +7437,7 @@ pub unsafe fn sqlite3_is_interrupted(arg1: *mut sqlite3) -> ::core::ffi::c_int {
 static __SQLITE3_STMT_EXPLAIN: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_stmt_explain(
+pub unsafe extern "C" fn sqlite3_stmt_explain(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
 ) -> ::core::ffi::c_int {
@@ -7346,7 +7455,7 @@ pub unsafe fn sqlite3_stmt_explain(
 static __SQLITE3_GET_CLIENTDATA: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_get_clientdata(
+pub unsafe extern "C" fn sqlite3_get_clientdata(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
 ) -> *mut ::core::ffi::c_void {
@@ -7364,7 +7473,7 @@ pub unsafe fn sqlite3_get_clientdata(
 static __SQLITE3_SET_CLIENTDATA: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_set_clientdata(
+pub unsafe extern "C" fn sqlite3_set_clientdata(
     arg1: *mut sqlite3,
     arg2: *const ::core::ffi::c_char,
     arg3: *mut ::core::ffi::c_void,
@@ -7388,7 +7497,7 @@ pub unsafe fn sqlite3_set_clientdata(
 static __SQLITE3_SETLK_TIMEOUT: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_setlk_timeout(
+pub unsafe extern "C" fn sqlite3_setlk_timeout(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
     arg3: ::core::ffi::c_int,
@@ -7408,7 +7517,7 @@ pub unsafe fn sqlite3_setlk_timeout(
 static __SQLITE3_SET_ERRMSG: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_set_errmsg(
+pub unsafe extern "C" fn sqlite3_set_errmsg(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
     arg3: *const ::core::ffi::c_char,
@@ -7428,7 +7537,7 @@ pub unsafe fn sqlite3_set_errmsg(
 static __SQLITE3_DB_STATUS64: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_db_status64(
+pub unsafe extern "C" fn sqlite3_db_status64(
     arg1: *mut sqlite3,
     arg2: ::core::ffi::c_int,
     arg3: *mut sqlite3_int64,
@@ -7452,7 +7561,10 @@ pub unsafe fn sqlite3_db_status64(
 static __SQLITE3_STR_TRUNCATE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_truncate(arg1: *mut sqlite3_str, arg2: ::core::ffi::c_int) {
+pub unsafe extern "C" fn sqlite3_str_truncate(
+    arg1: *mut sqlite3_str,
+    arg2: ::core::ffi::c_int,
+) {
     unsafe {
         let ptr = __SQLITE3_STR_TRUNCATE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7467,7 +7579,7 @@ pub unsafe fn sqlite3_str_truncate(arg1: *mut sqlite3_str, arg2: ::core::ffi::c_
 static __SQLITE3_STR_FREE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_str_free(arg1: *mut sqlite3_str) {
+pub unsafe extern "C" fn sqlite3_str_free(arg1: *mut sqlite3_str) {
     unsafe {
         let ptr = __SQLITE3_STR_FREE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7481,7 +7593,7 @@ pub unsafe fn sqlite3_str_free(arg1: *mut sqlite3_str) {
 static __SQLITE3_CARRAY_BIND: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_carray_bind(
+pub unsafe extern "C" fn sqlite3_carray_bind(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *mut ::core::ffi::c_void,
@@ -7509,7 +7621,7 @@ pub unsafe fn sqlite3_carray_bind(
 static __SQLITE3_CARRAY_BIND_V2: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_carray_bind_v2(
+pub unsafe extern "C" fn sqlite3_carray_bind_v2(
     arg1: *mut sqlite3_stmt,
     arg2: ::core::ffi::c_int,
     arg3: *mut ::core::ffi::c_void,
@@ -7539,7 +7651,9 @@ pub unsafe fn sqlite3_carray_bind_v2(
 static __SQLITE3_INCOMPLETE: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_incomplete(arg1: *const ::core::ffi::c_char) -> sqlite3_int64 {
+pub unsafe extern "C" fn sqlite3_incomplete(
+    arg1: *const ::core::ffi::c_char,
+) -> sqlite3_int64 {
     unsafe {
         let ptr = __SQLITE3_INCOMPLETE.load(::core::sync::atomic::Ordering::Acquire);
         assert!(! ptr.is_null(), "SQLite API not initialized or SQLite feature omitted");
@@ -7553,7 +7667,7 @@ pub unsafe fn sqlite3_incomplete(arg1: *const ::core::ffi::c_char) -> sqlite3_in
 static __SQLITE3_RESULT_STR: ::core::sync::atomic::AtomicPtr<()> = ::core::sync::atomic::AtomicPtr::new(
     ::core::ptr::null_mut(),
 );
-pub unsafe fn sqlite3_result_str(
+pub unsafe extern "C" fn sqlite3_result_str(
     arg1: *mut sqlite3_context,
     arg2: *mut sqlite3_str,
     arg3: ::core::ffi::c_int,
@@ -7571,7 +7685,7 @@ pub unsafe fn sqlite3_result_str(
 }
 
 /// Like SQLITE_EXTENSION_INIT2 macro
-pub unsafe fn rusqlite_extension_init2(
+pub unsafe extern "C" fn rusqlite_extension_init2(
     p_api: *mut sqlite3_api_routines,
 ) -> ::core::result::Result<(), crate::InitError> {
     unsafe {
