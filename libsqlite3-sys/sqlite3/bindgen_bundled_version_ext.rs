@@ -7685,7 +7685,7 @@ pub unsafe extern "C" fn sqlite3_result_str(
 }
 
 /// Like SQLITE_EXTENSION_INIT2 macro
-pub unsafe extern "C" fn rusqlite_extension_init2(
+pub unsafe fn rusqlite_extension_init2(
     p_api: *mut sqlite3_api_routines,
 ) -> ::core::result::Result<(), crate::InitError> {
     unsafe {
