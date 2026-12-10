@@ -1,7 +1,7 @@
 [package]
 name = "rusqlite"
 # Note: Update version in README.md when you change this.
-version = "0.43.0"
+version = "0.44.0"
 authors = ["The rusqlite developers"]
 edition = "2024"
 rust-version = "1.89.0"
@@ -178,7 +178,7 @@ uuid = { version = "1.28", optional = true }
 smallvec = "1.6.1"
 # WIP comptime checks
 rusqlite-macros = { path = "rusqlite-macros", version = "0.4.4", optional = true }
-libsqlite3-sys = { path = "libsqlite3-sys", version = "0.40.0" }
+libsqlite3-sys = { path = "libsqlite3-sys", version = "0.41.0" }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 chrono = { version = "0.4.42", optional = true, default-features = false, features = ["wasmbind"] }
