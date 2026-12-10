@@ -26,7 +26,7 @@ impl ToSql for ValueRef<'_> {
             ValueRef::Null => a.assign_null(),
             ValueRef::Integer(i) => a.assign_int(*i),
             ValueRef::Real(r) => a.assign_real(*r),
-            ValueRef::Text(t) => a.assign_text_slice(*t, ffi::SQLITE_TRANSIENT()),
+            ValueRef::Text(t) => unsafe { a.assign_text_slice(*t, ffi::SQLITE_TRANSIENT()) },
             ValueRef::Blob(b) => a.assign_transient_blob(*b),
         }
     }

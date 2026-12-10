@@ -150,8 +150,12 @@ impl Assign<'_> {
         }
     }
     /// `sqlite3_bind_text64` or `sqlite3_result_text64`
-    pub fn assign_text(self, s: &str, destructor: sqlite3_destructor_type) -> Result<()> {
-        self.assign_text_slice(s, destructor)
+    ///
+    /// # Safety
+    ///
+    /// You must be sure that `s` and `destructor` are consistent.
+    pub unsafe fn assign_text(self, s: &str, destructor: sqlite3_destructor_type) -> Result<()> {
+        unsafe { self.assign_text_slice(s, destructor) }
     }
     /// `sqlite3_bind_text64` or `sqlite3_result_text64`
     ///
@@ -193,10 +197,14 @@ impl Assign<'_> {
     /// Like `assign_text` with `SQLITE_TRANSIENT`
     #[inline]
     pub fn assign_transient_text<T: AsRef<str>>(self, s: T) -> Result<()> {
-        self.assign_text(s.as_ref(), SQLITE_TRANSIENT())
+        unsafe { self.assign_text(s.as_ref(), SQLITE_TRANSIENT()) }
     }
     /// Like `assign_text` with a byte slice
-    pub fn assign_text_slice<T: AsRef<[u8]>>(
+    ///
+    /// # Safety
+    ///
+    /// You must be sure that `s` and `destructor` are consistent.
+    pub unsafe fn assign_text_slice<T: AsRef<[u8]>>(
         self,
         s: T,
         destructor: sqlite3_destructor_type,
@@ -212,8 +220,12 @@ impl Assign<'_> {
     }
 
     /// `sqlite3_bind_blob64` or `sqlite3_result_blob64`
+    ///
+    /// # Safety
+    ///
+    /// You must be sure that `b` and `destructor` are consistent.
     #[inline]
-    pub fn assign_blob(self, b: &[u8], destructor: sqlite3_destructor_type) -> Result<()> {
+    pub unsafe fn assign_blob(self, b: &[u8], destructor: sqlite3_destructor_type) -> Result<()> {
         unsafe { self.assign_raw_blob(b.as_ptr().cast::<c_void>(), b.len() as _, destructor) }
     }
     /// `sqlite3_bind_blob64` or `sqlite3_result_blob64`
@@ -251,7 +263,7 @@ impl Assign<'_> {
     /// Like `assign_blob` with `SQLITE_TRANSIENT`
     #[inline]
     pub fn assign_transient_blob<T: AsRef<[u8]>>(self, b: T) -> Result<()> {
-        self.assign_blob(b.as_ref(), SQLITE_TRANSIENT())
+        unsafe { self.assign_blob(b.as_ref(), SQLITE_TRANSIENT()) }
     }
 
     /// `sqlite3_bind_zeroblob64` or `sqlite3_result_zeroblob64`
@@ -352,12 +364,12 @@ mod test {
 
     #[test]
     fn assign_empty_text() -> Result<()> {
-        SINK.assign_text("", SQLITE_TRANSIENT())
+        unsafe { SINK.assign_text("", SQLITE_TRANSIENT()) }
     }
 
     #[test]
     fn assign_empty_blob() -> Result<()> {
-        SINK.assign_blob("".as_bytes(), SQLITE_TRANSIENT())
+        unsafe { SINK.assign_blob("".as_bytes(), SQLITE_TRANSIENT()) }
     }
 
     #[test]
