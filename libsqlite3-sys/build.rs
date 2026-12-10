@@ -883,7 +883,7 @@ mod loadable_extension {
         // (3) generate rust code similar to SQLITE_EXTENSION_INIT2 macro
         let tokens = quote::quote! {
             /// Like SQLITE_EXTENSION_INIT2 macro
-            pub unsafe extern "C" fn rusqlite_extension_init2(#p_api: *mut #sqlite3_api_routines_ident) -> ::core::result::Result<(), crate::InitError> {
+            pub unsafe fn rusqlite_extension_init2(#p_api: *mut #sqlite3_api_routines_ident) -> ::core::result::Result<(), crate::InitError> {
                 unsafe {
                     #(#malloc)* // sqlite3_malloc needed by to_sqlite_error
                     if let Some(fun) = (*#p_api).libversion_number {
