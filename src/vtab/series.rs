@@ -58,7 +58,7 @@ unsafe impl Send for SeriesTab {}
 
 unsafe impl VTab for SeriesTab {
     type Aux = ();
-    type Cursor = SeriesTabCursor;
+    type Cursor<'a> = SeriesTabCursor;
 
     fn connect(
         db: &mut VTabConnection,
@@ -160,7 +160,7 @@ unsafe impl VTab for SeriesTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<SeriesTabCursor> {
+    fn open(&self) -> Result<SeriesTabCursor> {
         Ok(SeriesTabCursor::default())
     }
 }

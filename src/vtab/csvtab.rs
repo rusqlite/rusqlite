@@ -89,7 +89,7 @@ impl CsvTab {
 
 unsafe impl VTab for CsvTab {
     type Aux = ();
-    type Cursor = CsvTabCursor;
+    type Cursor<'a> = CsvTabCursor;
 
     fn connect(
         db: &mut VTabConnection,
@@ -247,7 +247,7 @@ unsafe impl VTab for CsvTab {
         Ok(true)
     }
 
-    fn open(&mut self) -> Result<CsvTabCursor> {
+    fn open(&self) -> Result<CsvTabCursor> {
         Ok(CsvTabCursor::new(self.reader()?))
     }
 }
