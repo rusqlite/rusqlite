@@ -38,7 +38,7 @@ sqlite3_value => ValueRef => FromSql => * Rust
 - `sqlite3_bind_pointer`
 
 ```
-* Rust => ToSql => ToSqlOutput => sqlite3_bind_*
+* Rust => ToSql => sqlite3_bind_*
 ```
 
 ### For SQLite functions / virtual tables
@@ -52,5 +52,5 @@ sqlite3_value => ValueRef => FromSql => * Rust
 - `sqlite3_result_value`
 
 ```
-* Rust => ToSql => ToSqlOutput => sqlite3_result_*
+* Rust => ToSql => sqlite3_result_*
 ```

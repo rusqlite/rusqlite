@@ -1,7 +1,6 @@
 // This is used when either vtab or modern-sqlite is on. Different methods are
 // used in each feature. Avoid having to track this for each function. We will
 // still warn for anything that's not used by either, though.
-#![cfg_attr(not(feature = "vtab"), allow(dead_code))]
 use crate::ffi;
 use std::ffi::{CStr, c_char};
 use std::marker::PhantomData;
@@ -36,7 +35,7 @@ impl SqliteMallocString {
     /// SAFETY: Caller must be certain that `m` a nul-terminated c string
     /// allocated by `sqlite3_malloc64`, and that SQLite expects us to free it!
     #[inline]
-    pub(crate) unsafe fn from_raw_nonnull(ptr: NonNull<c_char>) -> Self {
+    unsafe fn from_raw_nonnull(ptr: NonNull<c_char>) -> Self {
         Self {
             ptr,
             _boo: PhantomData,
@@ -53,12 +52,12 @@ impl SqliteMallocString {
     /// Borrow the pointer behind `self`. We still manage it when this function
     /// returns. If you want to relinquish ownership, use `into_raw`.
     #[inline]
-    pub(crate) fn as_ptr(&self) -> *const c_char {
+    fn as_ptr(&self) -> *const c_char {
         self.ptr.as_ptr()
     }
 
     #[inline]
-    pub(crate) fn as_cstr(&self) -> &CStr {
+    fn as_cstr(&self) -> &CStr {
         unsafe { CStr::from_ptr(self.as_ptr()) }
     }
 
