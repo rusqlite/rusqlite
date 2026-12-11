@@ -370,24 +370,30 @@ impl io::Seek for Blob<'_> {
     /// Seek to an offset, in bytes, in BLOB.
     #[inline]
     fn seek(&mut self, pos: io::SeekFrom) -> io::Result<u64> {
+        fn check_offset(e: std::result::Result<i32, std::num::TryFromIntError>) -> io::Result<i32> {
+            e.map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
+        }
+        fn invalid_seek(msg: &str) -> io::Error {
+            io::Error::new(io::ErrorKind::InvalidInput, msg)
+        }
         let pos = match pos {
-            io::SeekFrom::Start(offset) => offset as i64,
-            io::SeekFrom::Current(offset) => i64::from(self.pos) + offset,
-            io::SeekFrom::End(offset) => i64::from(self.size()) + offset,
-        };
+            io::SeekFrom::Start(offset) => check_offset(i32::try_from(offset)),
+            io::SeekFrom::Current(offset) => self
+                .pos
+                .checked_add(check_offset(i32::try_from(offset))?)
+                .ok_or_else(|| invalid_seek("invalid seek")),
+            io::SeekFrom::End(offset) => self
+                .size()
+                .checked_add(check_offset(i32::try_from(offset))?)
+                .ok_or_else(|| invalid_seek("invalid seek")),
+        }?;
 
         if pos < 0 {
-            Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid seek to negative position",
-            ))
-        } else if pos > i64::from(self.size()) {
-            Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid seek to position past end of blob",
-            ))
+            Err(invalid_seek("invalid seek to negative position"))
+        } else if pos > self.size() {
+            Err(invalid_seek("invalid seek to position past end of blob"))
         } else {
-            self.pos = pos as i32;
+            self.pos = pos;
             Ok(pos as u64)
         }
     }
