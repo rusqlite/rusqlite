@@ -370,25 +370,26 @@ impl io::Seek for Blob<'_> {
     /// Seek to an offset, in bytes, in BLOB.
     #[inline]
     fn seek(&mut self, pos: io::SeekFrom) -> io::Result<u64> {
+        let size = i64::from(self.size());
         let pos = match pos {
-            io::SeekFrom::Start(offset) => offset as i64,
-            io::SeekFrom::Current(offset) => i64::from(self.pos) + offset,
-            io::SeekFrom::End(offset) => i64::from(self.size()) + offset,
+            io::SeekFrom::Start(offset) => i64::try_from(offset).ok(),
+            io::SeekFrom::Current(offset) => i64::from(self.pos).checked_add(offset),
+            io::SeekFrom::End(offset) => size.checked_add(offset),
         };
 
-        if pos < 0 {
-            Err(io::Error::new(
+        match pos {
+            Some(pos) if pos < 0 => Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "invalid seek to negative position",
-            ))
-        } else if pos > i64::from(self.size()) {
-            Err(io::Error::new(
+            )),
+            Some(pos) if pos <= size => {
+                self.pos = pos as i32;
+                Ok(pos as u64)
+            }
+            _ => Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "invalid seek to position past end of blob",
-            ))
-        } else {
-            self.pos = pos as i32;
-            Ok(pos as u64)
+            )),
         }
     }
 }
@@ -488,6 +489,24 @@ mod test {
         // and return a write error
         blob.reopen(rowid)?;
         blob.write_all(b"0123456789x").unwrap_err();
+        Ok(())
+    }
+
+    #[test]
+    fn test_blob_seek_extreme_offsets() -> Result<()> {
+        let (db, rowid) = db_with_test_blob()?;
+        let mut blob = db.blob_open(MAIN_DB, c"test", c"content", rowid, true)?;
+        blob.seek(SeekFrom::Start(1)).unwrap();
+
+        for pos in [
+            SeekFrom::Current(i64::MAX),
+            SeekFrom::End(i64::MAX),
+            SeekFrom::Start(u64::MAX),
+        ] {
+            let err = blob.seek(pos).unwrap_err();
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
+            assert_eq!(blob.stream_position().unwrap(), 1);
+        }
         Ok(())
     }
 
