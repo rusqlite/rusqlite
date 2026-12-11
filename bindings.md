@@ -90,7 +90,7 @@
 - [X] `sqlite3_limit`
 
 - [ ] `sqlite3_prepare`
-- [X] `sqlite3_prepare_v2`
+- [ ] `sqlite3_prepare_v2`
 - [X] `sqlite3_prepare_v3`
 
 - [X] `sqlite3_sql` (not public, internal use only)

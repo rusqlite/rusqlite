@@ -301,11 +301,6 @@ unsafe fn errmsg_to_string(errmsg: *const c_char) -> Option<String> {
     to_string_lossy(errmsg).map(|s| s.into_owned())
 }
 
-#[cfg(any(feature = "functions", feature = "vtab", test))]
-fn str_to_cstring(s: &str) -> Result<util::SmallCString> {
-    Ok(util::SmallCString::new(s)?)
-}
-
 fn path_to_cstring(p: &Path) -> Result<CString> {
     cfg_select! {
         unix => {
@@ -1562,19 +1557,17 @@ mod test {
         // FFI level to allow us to call .close() without dropping the prepared
         // statement first.
         let raw_stmt = {
-            use super::str_to_cstring;
             use std::ffi::c_int;
             use std::ptr;
 
             let raw_db = db.db.borrow_mut().db;
-            let sql = "SELECT 1";
+            let sql = c"SELECT 1";
             let mut raw_stmt: *mut ffi::sqlite3_stmt = ptr::null_mut();
-            let cstring = str_to_cstring(sql)?;
             let rc = unsafe {
                 ffi::sqlite3_prepare_v2(
                     raw_db,
-                    cstring.as_ptr(),
-                    (sql.len() + 1) as c_int,
+                    sql.as_ptr(),
+                    (sql.count_bytes() + 1) as c_int,
                     &mut raw_stmt,
                     ptr::null_mut(),
                 )
