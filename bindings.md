@@ -21,16 +21,16 @@
 - [ ] `sqlite3_os_end`
 
 - [ ] `sqlite3_config` (partially, `fn` callback for SQLITE_CONFIG_LOG) (cannot be used by a loadable extension)
-- [X] `sqlite3_db_config`
+- [X] `sqlite3_db_config` (partially)
 
 - [X] `sqlite3_extended_result_codes` (not public, internal use only)
 
 - [X] `sqlite3_last_insert_rowid`
 - [ ] `sqlite3_set_last_insert_rowid`
 
-- [X] `sqlite3_changes`
+- [ ] `sqlite3_changes`
 - [X] `sqlite3_changes64`
-- [X] `sqlite3_total_changes`
+- [ ] `sqlite3_total_changes`
 - [X] `sqlite3_total_changes64`
 
 - [X] `sqlite3_interrupt`
@@ -85,6 +85,7 @@
 - [X] `sqlite3_errmsg` (not public, internal use only)
 - [X] `sqlite3_errstr` (not public, internal use only)
 - [X] `sqlite3_error_offset`
+- [X] `sqlite3_set_errmsg`
 
 - [X] `sqlite3_limit`
 
@@ -239,8 +240,8 @@
 - [ ] `sqlite3_vfs_register`
 - [ ] `sqlite3_vfs_unregister`
 
-- [ ] `sqlite3_mutex_alloc`
-- [ ] `sqlite3_mutex_free`
+- [X] `sqlite3_mutex_alloc` (not public, internal use only)
+- [X] `sqlite3_mutex_free` (not public, internal use only)
 - [ ] `sqlite3_mutex_enter`
 - [ ] `sqlite3_mutex_try`
 - [ ] `sqlite3_mutex_leave`
@@ -253,14 +254,14 @@
 
 - [ ] `sqlite3_keyword_count`
 - [ ] `sqlite3_keyword_name`
-- [ ] `sqlite3_keyword_check`
+- [X] `sqlite3_keyword_check` (not public, internal use only)
 
-- [ ] `sqlite3_str_new`
-- [ ] `sqlite3_str_finish`
-- [ ] `sqlite3_str_append`
+- [X] `sqlite3_str_new` (not public, internal use only)
+- [X] `sqlite3_str_finish` (not public, internal use only)
+- [X] `sqlite3_str_append` (not public, internal use only)
 - [ ] `sqlite3_str_reset`
-- [ ] `sqlite3_str_errcode`
-- [ ] `sqlite3_str_length`
+- [X] `sqlite3_str_errcode` (not public, internal use only)
+- [X] `sqlite3_str_length` (not public, internal use only)
 - [ ] `sqlite3_str_value`
 
 - [ ] `sqlite3_status`
@@ -372,7 +373,6 @@
 - [X] `sqlite3session_changeset_strm`
 - [X] `sqlite3session_patchset_strm`
 - [X] `sqlite3changegroup_add_strm`
-- [X] `sqlite3changegroup_add_strm`
 - [X] `sqlite3changegroup_output_strm`
 - [ ] `sqlite3rebaser_rebase_strm`
 - [ ] `sqlite3session_config`
@@ -403,3 +403,8 @@
 - [ ] `xRollbackTo`
 - [ ] `xShadowName`
 - [ ] `xIntegrity`
+
+## SQLCipher
+
+- [X] `sqlite3_key_v2`
+- [X] `sqlite3_rekey_v2`
