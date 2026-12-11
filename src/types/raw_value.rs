@@ -161,6 +161,14 @@ impl RawValue {
         Type::from(unsafe { ffi::sqlite3_value_numeric_type(self.as_mut_ptr()) })
     }
 
+    pub(crate) fn numeric_type_ref(&self) -> Type {
+        Type::from(unsafe { ffi::sqlite3_value_numeric_type(self.as_ptr()) })
+    }
+
+    pub(crate) fn int64_value(&self) -> i64 {
+        unsafe { ffi::sqlite3_value_int64(self.as_ptr()) }
+    }
+
     /// Returns the subtype
     #[inline]
     pub fn subtype(&self) -> c_uint {
