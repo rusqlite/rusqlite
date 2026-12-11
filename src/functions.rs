@@ -53,7 +53,7 @@
 //! }
 //! ```
 use std::any::Any;
-use std::ffi::{c_int, c_uint, c_void};
+use std::ffi::{c_char, c_int, c_uint, c_void};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 use std::panic::{RefUnwindSafe, UnwindSafe, catch_unwind};
@@ -64,20 +64,27 @@ use crate::ffi::{self, sqlite3_context, sqlite3_value};
 
 use crate::types::{Assign, FromSql, ToSql, ValueRef, Values};
 use crate::util::{self, free_boxed_value};
-use crate::{Connection, Error, InnerConnection, Name, Result, str_to_cstring};
+use crate::{Connection, Error, InnerConnection, Name, Result};
 
 unsafe fn report_error(ctx: *mut sqlite3_context, err: &Error) {
     unsafe {
         if let Error::SqliteFailure(ref err, ref s) = *err {
             ffi::sqlite3_result_error_code(ctx, err.extended_code.into());
-            if let Some(Ok(cstr)) = s.as_ref().map(|s| str_to_cstring(s)) {
-                ffi::sqlite3_result_error(ctx, cstr.as_ptr(), -1);
+            if let Some(s) = s {
+                ffi::sqlite3_result_error(
+                    ctx,
+                    s.as_ptr().cast::<c_char>(),
+                    s.len().try_into().unwrap(),
+                );
             }
         } else {
             ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_CONSTRAINT_FUNCTION);
-            if let Ok(cstr) = str_to_cstring(&err.to_string()) {
-                ffi::sqlite3_result_error(ctx, cstr.as_ptr(), -1);
-            }
+            let msg = err.to_string();
+            ffi::sqlite3_result_error(
+                ctx,
+                msg.as_ptr().cast::<c_char>(),
+                msg.len().try_into().unwrap(),
+            );
         }
     }
 }

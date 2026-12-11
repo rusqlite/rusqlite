@@ -26,7 +26,7 @@ pub use crate::ffi::{sqlite3_vtab, sqlite3_vtab_cursor};
 use crate::types::{Assign, RawValue, ToSql, ValueRef};
 pub use crate::types::{ValueIter, Values};
 use crate::util::{alloc, cstr_from_ptr, free_boxed_value, from_raw_parts, from_raw_parts_mut};
-use crate::{Connection, Error, InnerConnection, Name, Result, str_to_cstring};
+use crate::{Connection, Error, InnerConnection, Name, Result};
 
 // let conn: Connection = ...;
 // let mod: Module = ...; // VTab builder
@@ -1588,8 +1588,12 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
                     }
                     code => {
                         ffi::sqlite3_result_error_code(ctx, code);
-                        if let Some(Ok(cstr)) = s.map(|s| str_to_cstring(&s)) {
-                            ffi::sqlite3_result_error(ctx, cstr.as_ptr(), -1);
+                        if let Some(s) = s {
+                            ffi::sqlite3_result_error(
+                                ctx,
+                                s.as_ptr().cast::<c_char>(),
+                                s.len().try_into().unwrap(),
+                            );
                         }
                     }
                 }
@@ -1597,9 +1601,12 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
             }
             Err(err) => {
                 ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_ERROR);
-                if let Ok(cstr) = str_to_cstring(&err.to_string()) {
-                    ffi::sqlite3_result_error(ctx, cstr.as_ptr(), -1);
-                }
+                let msg = err.to_string();
+                ffi::sqlite3_result_error(
+                    ctx,
+                    msg.as_ptr().cast::<c_char>(),
+                    msg.len().try_into().unwrap(),
+                );
                 ffi::SQLITE_ERROR
             }
         }
