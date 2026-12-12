@@ -208,7 +208,7 @@ mod test {
         let rowid = db.last_insert_rowid();
         let mut blob = db.blob_open(MAIN_DB, c"test_table", c"content", rowid, false)?;
         // modify the seek pos to ensure we aren't using it or modifying it.
-        blob.seek(std::io::SeekFrom::Start(1)).unwrap();
+        blob.seek(std::io::SeekFrom::Start(1))?;
 
         let one2ten: [u8; 10] = [1u8, 2, 3, 4, 5, 6, 7, 8, 9, 10];
         blob.write_at(&one2ten, 0)?;
@@ -267,7 +267,7 @@ mod test {
         ));
         blob.raw_read_at_exact(&mut s2, 5).unwrap_err();
 
-        let end_pos = blob.stream_position().unwrap();
+        let end_pos = blob.stream_position()?;
         assert_eq!(end_pos, 1);
         Ok(())
     }

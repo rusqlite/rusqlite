@@ -900,7 +900,7 @@ mod test {
     )]
     #[test]
     fn wal_hook() -> Result<()> {
-        let temp_dir = tempfile::tempdir().unwrap();
+        let temp_dir = tempfile::tempdir()?;
         let path = temp_dir.path().join("wal-hook.db3");
 
         let mut db = Connection::open(&path)?;

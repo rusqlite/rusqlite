@@ -339,7 +339,7 @@ mod test {
         let src = Connection::open_in_memory()?;
         src.execute_batch("CREATE TABLE foo AS SELECT 42 AS x")?;
 
-        let temp_dir = tempfile::tempdir().unwrap();
+        let temp_dir = tempfile::tempdir()?;
         let path = temp_dir.path().join("test.db3");
 
         fn progress(_: Progress) {}
