@@ -11,7 +11,6 @@ use crate::error::{Error, decode_result_raw, error_from_handle, error_with_offse
 use crate::raw_statement::RawStatement;
 use crate::statement::Statement;
 use crate::util::cstr_from_ptr;
-use crate::version_number;
 
 pub struct InnerConnection {
     pub db: *mut ffi::sqlite3,
@@ -51,12 +50,7 @@ impl InnerConnection {
         };
 
         // turn on extended results code before opening database to have a better diagnostic if a failure happens
-        let exrescode = if version_number() >= 3_037_000 {
-            flags |= OpenFlags::SQLITE_OPEN_EXRESCODE;
-            true
-        } else {
-            false // flag SQLITE_OPEN_EXRESCODE is ignored by SQLite version < 3.37.0
-        };
+        flags |= OpenFlags::SQLITE_OPEN_EXRESCODE;
 
         unsafe {
             let mut db: *mut ffi::sqlite3 = ptr::null_mut();
@@ -81,11 +75,6 @@ impl InnerConnection {
                 };
 
                 return Err(e);
-            }
-
-            // attempt to turn on extended results code; don't fail if we can't.
-            if !exrescode {
-                ffi::sqlite3_extended_result_codes(db, 1);
             }
 
             let r = ffi::sqlite3_busy_timeout(db, 5000);
