@@ -83,7 +83,7 @@ mod test {
     )]
     #[test]
     fn wal_checkpoint_v2() -> Result<()> {
-        let temp_dir = tempfile::tempdir().unwrap();
+        let temp_dir = tempfile::tempdir()?;
         let path = temp_dir.path().join("wal.db3");
         let db = Connection::open(&path)?;
         let (n_log, n_ckpt) = db.wal_checkpoint_v2(DEFAULT_NAME, CheckpointMode::default())?;

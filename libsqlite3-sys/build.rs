@@ -310,8 +310,8 @@ mod build_bundled {
             }
         }
 
-        // on android sqlite can't figure out where to put the temp files.
-        // the bundled sqlite on android also uses `SQLITE_TEMP_STORE=3`.
+        // on android SQLite can't figure out where to put the temp files.
+        // the bundled SQLite on android also uses `SQLITE_TEMP_STORE=3`.
         // https://android.googlesource.com/platform/external/sqlite/+/2c8c9ae3b7e6f340a19a0001c2a889a211c9d8b2/dist/Android.mk
         if super::android_target() {
             cfg.flag("-DSQLITE_TEMP_STORE=3");
@@ -700,7 +700,7 @@ mod bindings {
         // will find the wrong headers. There's only one header included by the
         // amalgamated `sqlite.h`: `stdarg.h`.
         //
-        // Thankfully, there's almost no case where rust code needs to use
+        // Thankfully, there's almost no case where Rust code needs to use
         // functions taking `va_list` (It's nearly impossible to get a `va_list`
         // in Rust unless you get passed it by C code for some reason).
         //

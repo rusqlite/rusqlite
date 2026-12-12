@@ -1414,7 +1414,7 @@ mod test {
     #[test]
     fn test_concurrent_transactions_busy_commit() -> Result<()> {
         use std::time::Duration;
-        let tmp = tempfile::tempdir().unwrap();
+        let tmp = tempfile::tempdir()?;
         let path = tmp.path().join("transactions.db3");
 
         Connection::open(&path)?.execute_batch(
@@ -1459,7 +1459,7 @@ mod test {
     )]
     #[test]
     fn test_persistence() -> Result<()> {
-        let temp_dir = tempfile::tempdir().unwrap();
+        let temp_dir = tempfile::tempdir()?;
         let path = temp_dir.path().join("test.db3");
 
         {
@@ -1492,7 +1492,7 @@ mod test {
     )]
     #[test]
     fn test_path() -> Result<()> {
-        let tmp = tempfile::tempdir().unwrap();
+        let tmp = tempfile::tempdir()?;
         let db = Connection::open("")?;
         assert_eq!(Some(""), db.path());
         let db = Connection::open_in_memory()?;
@@ -1526,7 +1526,7 @@ mod test {
         use std::ffi::OsStr;
         use std::fs::File;
         use std::os::unix::ffi::OsStrExt as _;
-        let temp_dir = tempfile::tempdir().unwrap();
+        let temp_dir = tempfile::tempdir()?;
 
         let path = temp_dir.path();
         if File::create(path.join(OsStr::from_bytes(&[0xFE]))).is_err() {
@@ -2451,7 +2451,7 @@ mod test {
     )]
     #[test]
     fn file_control() -> Result<()> {
-        let temp_dir = tempfile::tempdir().unwrap();
+        let temp_dir = tempfile::tempdir()?;
         let path = temp_dir.path().join("file_control.db3");
         let db = Connection::open(&path)?;
 
@@ -2525,7 +2525,7 @@ mod test {
                 ((), std::path::PathBuf::from("bundled-sqlcipher.db3"))
             }
             _ => {
-                let temp_dir = tempfile::tempdir().unwrap();
+                let temp_dir = tempfile::tempdir()?;
                 let path = temp_dir.path().join("test.db3");
                 (temp_dir, path)
             }
@@ -2545,7 +2545,7 @@ mod test {
             }
             _ => {
                 // no_fmt
-                std::fs::read(&path).unwrap()
+                std::fs::read(&path)?
             }
         };
         assert!(!bytes.windows(9).any(|w| w == b"plaintext"));

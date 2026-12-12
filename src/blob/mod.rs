@@ -452,42 +452,42 @@ mod test {
         let mut blob = db.blob_open(MAIN_DB, c"test", c"content", rowid, false)?;
         assert!(!blob.is_empty());
         assert_eq!(10, blob.len());
-        assert_eq!(4, blob.write(b"Clob").unwrap());
-        assert_eq!(6, blob.write(b"567890xxxxxx").unwrap()); // cannot write past 10
-        assert_eq!(0, blob.write(b"5678").unwrap()); // still cannot write past 10
-        blob.flush().unwrap();
+        assert_eq!(4, blob.write(b"Clob")?);
+        assert_eq!(6, blob.write(b"567890xxxxxx")?); // cannot write past 10
+        assert_eq!(0, blob.write(b"5678")?); // still cannot write past 10
+        blob.flush()?;
 
         blob.reopen(rowid)?;
         blob.close()?;
 
         blob = db.blob_open(MAIN_DB, c"test", c"content", rowid, true)?;
         let mut bytes = [0u8; 5];
-        assert_eq!(5, blob.read(&mut bytes[..]).unwrap());
+        assert_eq!(5, blob.read(&mut bytes[..])?);
         assert_eq!(&bytes, b"Clob5");
-        assert_eq!(5, blob.read(&mut bytes[..]).unwrap());
+        assert_eq!(5, blob.read(&mut bytes[..])?);
         assert_eq!(&bytes, b"67890");
-        assert_eq!(0, blob.read(&mut bytes[..]).unwrap());
+        assert_eq!(0, blob.read(&mut bytes[..])?);
 
-        blob.seek(SeekFrom::Start(2)).unwrap();
-        assert_eq!(5, blob.read(&mut bytes[..]).unwrap());
+        blob.seek(SeekFrom::Start(2))?;
+        assert_eq!(5, blob.read(&mut bytes[..])?);
         assert_eq!(&bytes, b"ob567");
 
         // only first 4 bytes of `bytes` should be read into
-        blob.seek(SeekFrom::Current(-1)).unwrap();
-        assert_eq!(4, blob.read(&mut bytes[..]).unwrap());
+        blob.seek(SeekFrom::Current(-1))?;
+        assert_eq!(4, blob.read(&mut bytes[..])?);
         assert_eq!(&bytes, b"78907");
 
-        blob.seek(SeekFrom::End(-6)).unwrap();
-        assert_eq!(5, blob.read(&mut bytes[..]).unwrap());
+        blob.seek(SeekFrom::End(-6))?;
+        assert_eq!(5, blob.read(&mut bytes[..])?);
         assert_eq!(&bytes, b"56789");
 
         blob.reopen(rowid)?;
-        assert_eq!(5, blob.read(&mut bytes[..]).unwrap());
+        assert_eq!(5, blob.read(&mut bytes[..])?);
         assert_eq!(&bytes, b"Clob5");
 
         // should not be able to seek negative or past end
         blob.seek(SeekFrom::Current(-20)).unwrap_err();
-        blob.seek(SeekFrom::End(0)).unwrap();
+        blob.seek(SeekFrom::End(0))?;
         blob.seek(SeekFrom::Current(1)).unwrap_err();
 
         // write_all should detect when we return Ok(0) because there is no space left,
@@ -502,21 +502,21 @@ mod test {
         let (db, rowid) = db_with_test_blob()?;
 
         let mut blob = db.blob_open(MAIN_DB, c"test", c"content", rowid, false)?;
-        assert_eq!(8, blob.write(b"one\ntwo\n").unwrap());
+        assert_eq!(8, blob.write(b"one\ntwo\n")?);
 
         blob.reopen(rowid)?;
         let mut reader = BufReader::new(blob);
 
         let mut line = String::new();
-        assert_eq!(4, reader.read_line(&mut line).unwrap());
+        assert_eq!(4, reader.read_line(&mut line)?);
         assert_eq!("one\n", line);
 
         line.clear();
-        assert_eq!(4, reader.read_line(&mut line).unwrap());
+        assert_eq!(4, reader.read_line(&mut line)?);
         assert_eq!("two\n", line);
 
         line.clear();
-        assert_eq!(2, reader.read_line(&mut line).unwrap());
+        assert_eq!(2, reader.read_line(&mut line)?);
         assert_eq!("\0\0", line);
         Ok(())
     }
@@ -530,8 +530,8 @@ mod test {
             let mut writer = BufWriter::new(blob);
 
             // trying to write too much and then flush should fail
-            assert_eq!(8, writer.write(b"01234567").unwrap());
-            assert_eq!(8, writer.write(b"01234567").unwrap());
+            assert_eq!(8, writer.write(b"01234567")?);
+            assert_eq!(8, writer.write(b"01234567")?);
             writer.flush().unwrap_err();
         }
 
@@ -539,7 +539,7 @@ mod test {
             // ... but it should've written the first 10 bytes
             let mut blob = db.blob_open(MAIN_DB, c"test", c"content", rowid, false)?;
             let mut bytes = [0u8; 10];
-            assert_eq!(10, blob.read(&mut bytes[..]).unwrap());
+            assert_eq!(10, blob.read(&mut bytes[..])?);
             assert_eq!(b"0123456701", &bytes);
         }
 
@@ -548,7 +548,7 @@ mod test {
             let mut writer = BufWriter::new(blob);
 
             // trying to write_all too much should fail
-            writer.write_all(b"aaaaaaaaaabbbbb").unwrap();
+            writer.write_all(b"aaaaaaaaaabbbbb")?;
             writer.flush().unwrap_err();
         }
 
@@ -556,7 +556,7 @@ mod test {
             // ... but it should've written the first 10 bytes
             let mut blob = db.blob_open(MAIN_DB, c"test", c"content", rowid, false)?;
             let mut bytes = [0u8; 10];
-            assert_eq!(10, blob.read(&mut bytes[..]).unwrap());
+            assert_eq!(10, blob.read(&mut bytes[..])?);
             assert_eq!(b"aaaaaaaaaa", &bytes);
             Ok(())
         }
