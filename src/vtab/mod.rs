@@ -1040,13 +1040,6 @@ impl InnerConnection {
         module: &'static Module<T>,
         aux: Option<T::Aux>,
     ) -> Result<()> {
-        use crate::version;
-        if version::version_number() < 3_009_000 && module.base.xCreate.is_none() {
-            return Err(Error::ModuleError(format!(
-                "Eponymous-only virtual table not supported by SQLite version {}",
-                version::version()
-            )));
-        }
         let c_name = module_name.as_cstr()?;
         let r = match aux {
             Some(aux) => {

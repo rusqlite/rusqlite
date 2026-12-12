@@ -278,18 +278,12 @@ mod test {
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
-    use crate::ffi;
     use crate::vtab::series;
     use crate::{Connection, Result};
     use fallible_iterator::FallibleIterator as _;
 
     #[test]
     fn test_series_module() -> Result<()> {
-        let version = unsafe { ffi::sqlite3_libversion_number() };
-        if version < 3_008_012 {
-            return Ok(());
-        }
-
         let db = Connection::open_in_memory()?;
         series::load_module(&db)?;
 
