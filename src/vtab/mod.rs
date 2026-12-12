@@ -12,7 +12,7 @@
 use std::borrow::Cow::{self, Borrowed, Owned};
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 use std::panic::{RefUnwindSafe, catch_unwind};
 use std::ptr;
 use std::slice;
@@ -791,7 +791,12 @@ impl OrderBy<'_> {
 pub unsafe trait VTabCursor: Sized {
     /// Begin a search of a virtual table.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xfilter_method))
-    fn filter(&mut self, idx_num: c_int, idx_str: Option<&CStr>, args: &Filters<'_>) -> Result<()>;
+    fn filter(
+        &mut self,
+        idx_num: c_int,
+        idx_str: Option<&CStr>,
+        args: &mut Filters<'_>,
+    ) -> Result<()>;
     /// Advance cursor to the next row of a result set initiated by
     /// [`filter`](VTabCursor::filter). (See [SQLite doc](https://sqlite.org/vtab.html#the_xnext_method))
     fn next(&mut self) -> Result<()>;
@@ -872,6 +877,12 @@ impl<'a> Deref for Filters<'a> {
         &self.values
     }
 }
+impl<'a> DerefMut for Filters<'a> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.values
+    }
+}
+
 impl Filters<'_> {
     /// Find all elements on the right-hand side of an IN constraint
     ///
@@ -1347,7 +1358,7 @@ where
             cursor,
             catch_unwind(|| {
                 let cr = cursor.cast::<C>();
-                (*cr).filter(idx_num, idx_name, &Filters { values })
+                (*cr).filter(idx_num, idx_name, &mut Filters { values })
             })
             .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
         )
@@ -1779,7 +1790,7 @@ mod test {
                 &mut self,
                 _idx_num: c_int,
                 _idx_str: Option<&CStr>,
-                args: &Filters<'_>,
+                args: &mut Filters<'_>,
             ) -> Result<()> {
                 FILTER_SUBTYPE.store(args.get_subtype(0), Ordering::SeqCst);
                 Ok(())

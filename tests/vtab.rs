@@ -66,7 +66,7 @@ fn test_dummy_module() -> rusqlite::Result<()> {
             &mut self,
             _idx_num: c_int,
             _idx_str: Option<&CStr>,
-            _args: &Filters<'_>,
+            _args: &mut Filters<'_>,
         ) -> Result<()> {
             self.row_id = 1;
             Ok(())

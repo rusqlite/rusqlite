@@ -279,7 +279,12 @@ impl Drop for VTabLogCursor {
 }
 
 unsafe impl VTabCursor for VTabLogCursor {
-    fn filter(&mut self, idx_num: c_int, idx_str: Option<&CStr>, args: &Filters<'_>) -> Result<()> {
+    fn filter(
+        &mut self,
+        idx_num: c_int,
+        idx_str: Option<&CStr>,
+        args: &mut Filters<'_>,
+    ) -> Result<()> {
         println!(
             "VTabLogCursor::filter(tab={}, cursor={}, idx_num={idx_num}, idx_str={idx_str:?}, args={})",
             self.vtab().i_inst,

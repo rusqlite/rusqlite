@@ -294,7 +294,7 @@ unsafe impl VTabCursor for CsvTabCursor {
         &mut self,
         _idx_num: c_int,
         _idx_str: Option<&CStr>,
-        _args: &Filters<'_>,
+        _args: &mut Filters<'_>,
     ) -> Result<()> {
         {
             let offset_first_row = self.vtab().offset_first_row.clone();
