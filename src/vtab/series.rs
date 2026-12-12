@@ -190,7 +190,7 @@ unsafe impl VTabCursor for SeriesTabCursor {
         &mut self,
         idx_num: c_int,
         _idx_str: Option<&CStr>,
-        args: &Filters<'_>,
+        args: &mut Filters<'_>,
     ) -> Result<()> {
         let mut idx_num = QueryPlanFlags::from_bits_truncate(idx_num);
         let mut i = 0;

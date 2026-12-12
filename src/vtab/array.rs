@@ -166,7 +166,7 @@ unsafe impl VTabCursor for ArrayTabCursor<'_> {
         &mut self,
         idx_num: c_int,
         _idx_str: Option<&CStr>,
-        args: &Filters<'_>,
+        args: &mut Filters<'_>,
     ) -> Result<()> {
         if idx_num > 0 {
             self.ptr = unsafe { args.get_pointer(0, ARRAY_TYPE) };
