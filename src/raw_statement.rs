@@ -47,8 +47,8 @@ impl RawStatement {
 
     #[inline]
     #[cfg(feature = "cache")]
-    pub(crate) fn statement_cache_key(&self) -> Option<Arc<str>> {
-        self.statement_cache_key.clone()
+    pub(crate) fn take_statement_cache_key(&mut self) -> Option<Arc<str>> {
+        self.statement_cache_key.take()
     }
 
     #[inline]
