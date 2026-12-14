@@ -140,21 +140,27 @@ impl StatementCache {
     ) -> Result<CachedStatement<'conn>> {
         let trimmed = sql.trim();
         let mut cache = self.0.borrow_mut();
-        let stmt = match cache.remove(trimmed) {
-            Some(raw_stmt) => Ok(Statement::new(conn, raw_stmt)),
-            None => conn.prepare_with_flags(trimmed, PrepFlags::SQLITE_PREPARE_PERSISTENT),
+        let stmt = match cache.remove_entry(trimmed) {
+            // The key removed with the statement is reused: no allocation on a hit.
+            Some((key, mut raw_stmt)) => {
+                raw_stmt.set_statement_cache_key(key);
+                Ok(Statement::new(conn, raw_stmt))
+            }
+            None => conn
+                .prepare_with_flags(trimmed, PrepFlags::SQLITE_PREPARE_PERSISTENT)
+                .map(|mut stmt| {
+                    stmt.stmt.set_statement_cache_key(trimmed);
+                    stmt
+                }),
         };
-        stmt.map(|mut stmt| {
-            stmt.stmt.set_statement_cache_key(trimmed);
-            CachedStatement::new(stmt, self)
-        })
+        stmt.map(|stmt| CachedStatement::new(stmt, self))
     }
 
     // Return a statement to the cache.
     fn cache_stmt(&self, mut stmt: RawStatement) {
         let mut cache = self.0.borrow_mut();
         stmt.clear_bindings();
-        if let Some(sql) = stmt.statement_cache_key() {
+        if let Some(sql) = stmt.take_statement_cache_key() {
             cache.insert(sql, stmt);
         } else {
             debug_assert!(
