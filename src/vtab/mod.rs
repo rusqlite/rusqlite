@@ -58,10 +58,10 @@
 //!
 //! ## Legacy module functions
 //!
-//! - [`eponymous_only_module()`] - Eponymous-only read-only table
-//! - [`read_only_module()`] - Read-only table with CREATE support
-//! - [`update_module()`] - Writable table
-//! - [`update_module_with_tx()`] - Writable table with transactions
+//! - [`Module::eponymous_only_module()`] - Eponymous-only read-only table
+//! - [`Module::read_only_module()`] - Read-only table with CREATE support
+//! - [`Module::update_module()`] - Writable table
+//! - [`Module::update_module_with_tx()`] - Writable table with transactions
 use std::borrow::Cow::{self, Borrowed, Owned};
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -180,7 +180,11 @@ impl<T: VTab> Module<T> {
                 xNext: Some(rust_next::<T::Cursor<'_>>),
                 xEof: Some(rust_eof::<T::Cursor<'_>>),
                 xColumn: Some(rust_column::<T::Cursor<'_>>),
-                xRowid: if T::WITHOUT_ROWID { None } else { Some(rust_rowid::<T::Cursor<'_>>) },
+                xRowid: if T::WITHOUT_ROWID {
+                    None
+                } else {
+                    Some(rust_rowid::<T::Cursor<'_>>)
+                },
                 xUpdate: None,
                 xBegin: None,
                 xSync: None,
@@ -339,7 +343,10 @@ impl<T: VTab> Module<T> {
 
     /// Enable xRename.
     #[must_use]
-    pub const fn with_rename(mut self) -> Self where T: RenameVTab {
+    pub const fn with_rename(mut self) -> Self
+    where
+        T: RenameVTab,
+    {
         self.base.xRename = Some(rust_rename::<T>);
         self
     }
@@ -633,7 +640,7 @@ pub trait IntegrityVTab: VTab {
 /// struct MyVTab {
 ///     base: sqlite3_vtab,
 ///     // Store the function to keep it alive
-///     my_func: VTabFunc<fn(&functions::Context<'_>) -> Result<i64>>,
+///     my_func: VTabFunc<fn(&mut functions::Context<'_>) -> Result<i64>>,
 /// }
 ///
 /// impl MyVTab {
@@ -681,7 +688,7 @@ where
     /// [`FindFunctionVTab::find_function`].
     ///
     /// The `function_idx` value will appear in `IndexInfo::operator`
-    /// during [`VTab::best_index`] as the value of [`SQLITE_INDEX_CONSTRAINT_FUNCTION`].
+    /// during [`VTab::best_index`] as the value of [`IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_FUNCTION`].
     pub fn as_indexable(&self, function_idx: u8) -> FindFunctionResult {
         FindFunctionResult::Indexable {
             func: call_boxed_closure::<F, T>,
@@ -1968,50 +1975,67 @@ unsafe extern "C" fn rust_savepoint<T>(vtab: *mut sqlite3_vtab, n: c_int) -> c_i
 where
     T: SavepointVTab,
 {
-    let vt = vtab.cast::<T>();
-    vtab_error(vtab, (*vt).savepoint(n))
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).savepoint(n)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
 }
 
 unsafe extern "C" fn rust_release_savepoint<T>(vtab: *mut sqlite3_vtab, n: c_int) -> c_int
 where
     T: SavepointVTab,
 {
-    let vt = vtab.cast::<T>();
-    vtab_error(vtab, (*vt).release(n))
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).release(n)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
 }
 
 unsafe extern "C" fn rust_rollback_to<T>(vtab: *mut sqlite3_vtab, n: c_int) -> c_int
 where
     T: SavepointVTab,
 {
-    let vt = vtab.cast::<T>();
-    vtab_error(vtab, (*vt).rollback_to(n))
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).rollback_to(n)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
 }
 
-unsafe extern "C" fn rust_rename<T>(
-    vtab: *mut sqlite3_vtab,
-    new_name: *const c_char,
-) -> c_int
+unsafe extern "C" fn rust_rename<T>(vtab: *mut sqlite3_vtab, new_name: *const c_char) -> c_int
 where
     T: RenameVTab,
 {
-    let vt = vtab.cast::<T>();
-    let name = match unsafe { CStr::from_ptr(new_name) }.to_str() {
-        Ok(s) => s,
-        Err(e) => return unsafe { vtab_error::<()>(vtab, Err(Error::Utf8Error(e))) },
-    };
-    unsafe { vtab_error(vtab, (*vt).rename(name)) }
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).rename(CStr::from_ptr(new_name).to_str()?)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
 }
 
 unsafe extern "C" fn rust_shadow_name<T>(suffix: *const c_char) -> c_int
 where
     T: ShadowNameVTab,
 {
-    let suffix_str = match CStr::from_ptr(suffix).to_str() {
+    let suffix_str = match unsafe { CStr::from_ptr(suffix) }.to_str() {
         Ok(s) => s,
         Err(_) => return 0,
     };
-    T::shadow_name(suffix_str) as c_int
+    catch_unwind(|| T::shadow_name(suffix_str)).unwrap_or(false) as c_int
 }
 
 #[cfg(feature = "modern_sqlite")]
@@ -2025,22 +2049,22 @@ unsafe extern "C" fn rust_integrity<T>(
 where
     T: IntegrityVTab,
 {
-    let vt = vtab.cast::<T>();
-    let schema_str = match CStr::from_ptr(schema).to_str() {
-        Ok(s) => s,
-        Err(e) => return vtab_error::<()>(vtab, Err(Error::Utf8Error(e))),
-    };
-    let table_str = match CStr::from_ptr(table).to_str() {
-        Ok(s) => s,
-        Err(e) => return vtab_error::<()>(vtab, Err(Error::Utf8Error(e))),
-    };
-    match (*vt).integrity(schema_str, table_str, flags) {
+    let result = catch_unwind(|| unsafe {
+        let schema = CStr::from_ptr(schema).to_str()?;
+        let table = CStr::from_ptr(table).to_str()?;
+        (*vtab.cast::<T>()).integrity(schema, table, flags)
+    })
+    .unwrap_or(Err(Error::UnwindingPanic));
+    match result {
         Ok(None) => ffi::SQLITE_OK,
-        Ok(Some(msg)) => {
-            *pz_err = alloc(&msg);
-            ffi::SQLITE_OK
-        }
-        Err(Error::SqliteFailure(err, _)) => err.extended_code,
+        Ok(Some(msg)) => match alloc(ptr::null_mut(), &msg) {
+            Ok(msg) => {
+                unsafe { *pz_err = msg };
+                ffi::SQLITE_OK
+            }
+            Err(_) => ffi::SQLITE_NOMEM,
+        },
+        Err(Error::SqliteFailure(err, _)) => err.extended_code.into(),
         Err(_) => ffi::SQLITE_ERROR,
     }
 }
@@ -2061,16 +2085,19 @@ unsafe extern "C" fn rust_find_function<T>(
 where
     T: FindFunctionVTab,
 {
-    let vt = vtab.cast::<T>();
-    let name = match CStr::from_ptr(z_name).to_str() {
+    let name = match unsafe { CStr::from_ptr(z_name) }.to_str() {
         Ok(s) => s,
         Err(_) => return 0,
     };
-    match (*vt).find_function(n_arg, name) {
+    match catch_unwind(|| unsafe { (*vtab.cast::<T>()).find_function(n_arg, name) })
+        .unwrap_or(FindFunctionResult::None)
+    {
         FindFunctionResult::None => 0,
         FindFunctionResult::Overload { func, user_data } => {
-            *px_func = Some(func);
-            *pp_arg = user_data;
+            unsafe {
+                *px_func = Some(func);
+                *pp_arg = user_data;
+            }
             1
         }
         FindFunctionResult::Indexable {
@@ -2078,8 +2105,10 @@ where
             user_data,
             function_idx,
         } => {
-            *px_func = Some(func);
-            *pp_arg = user_data;
+            unsafe {
+                *px_func = Some(func);
+                *pp_arg = user_data;
+            }
             u8::from(IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_FUNCTION(
                 function_idx,
             )) as c_int
