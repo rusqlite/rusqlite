@@ -423,18 +423,34 @@ impl VTabConnection {
     }
 }
 
+/// SQLite-owned header of a virtual table. This must be the first field of a
+/// [`VTab`]. Initialize it with [`VTabBase::default`].
+///
+/// SQLite can update the reference count and error message even while a cursor
+/// borrows the table. The header must therefore permit mutation through shared
+/// references.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct VTabBase(std::cell::UnsafeCell<sqlite3_vtab>);
+
 /// Eponymous-only virtual table instance trait.
+///
+/// SQLite may call back into the same table while a method is running. For
+/// example, a shadow table write in [`UpdateVTab::insert`] can trigger
+/// [`TransactionVTab::rollback`] before the write returns. Cursors can also
+/// borrow the table across calls. Use interior mutability for table state
+/// and account for reentry before holding a borrow or lock across SQLite calls.
 ///
 /// # Safety
 ///
 /// The first item in a struct implementing `VTab` must be
-/// [`crate::vtab::sqlite3_vtab`], and the struct must be `#[repr(C)]`.
+/// [`VTabBase`], and the struct must be `#[repr(C)]`.
 ///
 /// ```rust,ignore
 /// #[repr(C)]
 /// struct MyTab {
 ///    /// Base class. Must be first
-///    base: rusqlite::vtab::sqlite3_vtab,
+///    base: rusqlite::vtab::VTabBase,
 ///    /* Virtual table implementations will typically add additional fields */
 /// }
 /// ```
@@ -515,17 +531,17 @@ pub trait CreateVTab: VTab {
 /// (See [SQLite doc](https://sqlite.org/vtab.html#xupdate))
 pub trait UpdateVTab: CreateVTab {
     /// Delete rowid or PK
-    fn delete(&mut self, arg: ValueRef<'_>) -> Result<()>;
+    fn delete(&self, arg: ValueRef<'_>) -> Result<()>;
     /// Insert: `args[0] == NULL: old rowid or PK, args[1]: new rowid or PK,
     /// args[2]: ...`
     ///
     /// Return the new rowid.
     /// If the VTab is a WITHOUT_ROWID table, then the returned "rowid" is ignored.
     // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
-    fn insert(&mut self, args: &Inserts<'_>) -> Result<i64>;
+    fn insert(&self, args: &Inserts<'_>) -> Result<i64>;
     /// Update: `args[0] != NULL: old rowid or PK, args[1]: new row id or PK,
     /// args[2]: ...`
-    fn update(&mut self, args: &Updates<'_>) -> Result<()>;
+    fn update(&self, args: &Updates<'_>) -> Result<()>;
 }
 
 /// Virtual table that supports renaming via ALTER TABLE RENAME.
@@ -536,7 +552,7 @@ pub trait RenameVTab: CreateVTab {
     ///
     /// If this method returns `Ok(())`, SQLite renames the table.
     /// If this method returns an error, the renaming is prevented.
-    fn rename(&mut self, new_name: &str) -> Result<()>;
+    fn rename(&self, new_name: &str) -> Result<()>;
 }
 
 /// Writable virtual table instance with transaction support trait.
@@ -544,19 +560,19 @@ pub trait RenameVTab: CreateVTab {
 /// See [SQLite doc](https://sqlite.org/vtab.html#the_xbegin_method)
 pub trait TransactionVTab: UpdateVTab {
     /// Start a new transaction
-    fn begin(&mut self) -> Result<()> {
+    fn begin(&self) -> Result<()> {
         Ok(())
     }
     /// Begin two-phase commit
-    fn sync(&mut self) -> Result<()> {
+    fn sync(&self) -> Result<()> {
         Ok(())
     }
     /// Commit the current transaction
-    fn commit(&mut self) -> Result<()> {
+    fn commit(&self) -> Result<()> {
         Ok(())
     }
     /// Abandon the current transaction
-    fn rollback(&mut self) -> Result<()> {
+    fn rollback(&self) -> Result<()> {
         Ok(())
     }
 }
@@ -573,16 +589,16 @@ pub trait SavepointVTab: TransactionVTab {
     /// A subsequent call to [`rollback_to`](Self::rollback_to) with the same N
     /// means the virtual table state should return to what it was when this
     /// method was called.
-    fn savepoint(&mut self, savepoint_id: c_int) -> Result<()>;
+    fn savepoint(&self, savepoint_id: c_int) -> Result<()>;
 
     /// Invalidate all savepoints where N >= `savepoint_id`.
-    fn release(&mut self, savepoint_id: c_int) -> Result<()>;
+    fn release(&self, savepoint_id: c_int) -> Result<()>;
 
     /// Return to the state when [`savepoint`](Self::savepoint) was called with
     /// `savepoint_id`.
     ///
     /// This invalidates all savepoints with N > `savepoint_id`.
-    fn rollback_to(&mut self, savepoint_id: c_int) -> Result<()>;
+    fn rollback_to(&self, savepoint_id: c_int) -> Result<()>;
 }
 
 /// Virtual table that uses shadow tables.
@@ -634,11 +650,11 @@ pub trait IntegrityVTab: VTab {
 /// # Example
 ///
 /// ```rust,ignore
-/// use rusqlite::vtab::{VTabFunc, FindFunctionResult};
+/// use rusqlite::vtab::{VTabBase, VTabFunc, FindFunctionResult};
 ///
 /// #[repr(C)]
 /// struct MyVTab {
-///     base: sqlite3_vtab,
+///     base: VTabBase,
 ///     // Store the function to keep it alive
 ///     my_func: VTabFunc<fn(&mut functions::Context<'_>) -> Result<i64>>,
 /// }
@@ -2213,6 +2229,134 @@ mod test {
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     #[test]
+    #[cfg(not(miri))]
+    fn rollback_during_insert() -> crate::Result<()> {
+        use super::*;
+        use std::cell::Cell;
+
+        #[repr(C)]
+        struct Tab {
+            base: VTabBase,
+            db: *mut ffi::sqlite3,
+            rolled_back: Cell<bool>,
+        }
+
+        // SQLite invokes this table only through its owning connection.
+        unsafe impl Send for Tab {}
+
+        unsafe impl VTab for Tab {
+            type Aux = ();
+            type Cursor<'a> = Cursor<'a>;
+
+            fn connect(
+                db: &mut VTabConnection,
+                _: Option<&()>,
+                _: &str,
+                _: &str,
+                _: &str,
+                _: &[&str],
+            ) -> Result<(Cow<'static, CStr>, Self)> {
+                Ok((
+                    Borrowed(c"CREATE TABLE x(value)"),
+                    Self {
+                        base: VTabBase::default(),
+                        db: unsafe { db.handle() },
+                        rolled_back: Cell::new(false),
+                    },
+                ))
+            }
+
+            fn best_index(&self, _: &mut IndexInfo) -> Result<bool> {
+                Ok(true)
+            }
+
+            fn open(&self) -> Result<Cursor<'_>> {
+                Ok(Cursor {
+                    base: Default::default(),
+                    table: self,
+                    done: false,
+                })
+            }
+        }
+
+        impl CreateVTab for Tab {
+            const KIND: VTabKind = VTabKind::Default;
+        }
+
+        impl UpdateVTab for Tab {
+            fn delete(&self, _: ValueRef<'_>) -> Result<()> {
+                unreachable!()
+            }
+            fn update(&self, _: &Updates<'_>) -> Result<()> {
+                unreachable!()
+            }
+
+            fn insert(&self, _: &Inserts<'_>) -> Result<i64> {
+                // Use a duplicate key to trigger rollback without filling a disk.
+                // The connection stays alive for the duration of this callback.
+                let db = unsafe { Connection::from_handle(self.db)? };
+                let result = db.execute("INSERT OR ROLLBACK INTO backing VALUES (1)", []);
+                assert!(self.rolled_back.get(), "expected nested xRollback");
+                result.map(|_| 1)
+            }
+        }
+
+        impl TransactionVTab for Tab {
+            fn rollback(&self) -> Result<()> {
+                self.rolled_back.set(true);
+                Ok(())
+            }
+        }
+
+        #[repr(C)]
+        struct Cursor<'a> {
+            base: sqlite3_vtab_cursor,
+            table: &'a Tab,
+            done: bool,
+        }
+
+        unsafe impl VTabCursor for Cursor<'_> {
+            fn filter(&mut self, _: c_int, _: Option<&CStr>, _: &mut Filters<'_>) -> Result<()> {
+                self.done = false;
+                Ok(())
+            }
+            fn next(&mut self) -> Result<()> {
+                self.done = true;
+                Ok(())
+            }
+            fn eof(&self) -> bool {
+                self.done
+            }
+            fn column(&self, ctx: &mut Context, _: c_int) -> Result<()> {
+                ctx.set_result(self.table.rolled_back.get())
+            }
+            fn rowid(&self) -> Result<i64> {
+                Ok(1)
+            }
+        }
+
+        const MODULE: Module<Tab> = Module::new().with_update().with_transactions();
+        let db = Connection::open_in_memory()?;
+        db.create_module(c"reentrant", &MODULE, None)?;
+        db.execute_batch(
+            "CREATE TABLE backing(id INTEGER PRIMARY KEY);
+                          INSERT INTO backing VALUES(1);
+                          CREATE VIRTUAL TABLE t USING reentrant;
+                          BEGIN;",
+        )?;
+        let mut stmt = db.prepare("SELECT value FROM t")?;
+        let mut rows = stmt.query([])?;
+        assert!(!rows.next()?.unwrap().get::<_, bool>(0)?);
+        let err = db.execute("INSERT INTO t VALUES (1)", []).unwrap_err();
+        assert_eq!(
+            err.sqlite_error_code(),
+            Some(ffi::ErrorCode::ConstraintViolation)
+        );
+        assert!(db.is_autocommit());
+        Ok(())
+    }
+
+    #[test]
     fn test_dequote() {
         assert_eq!("", super::dequote(""));
         assert_eq!("'", super::dequote("'"));
@@ -2287,7 +2431,7 @@ mod test {
 
         #[repr(C)]
         struct SubTypeVTab {
-            base: ffi::sqlite3_vtab,
+            base: super::VTabBase,
         }
         unsafe impl Send for SubTypeVTab {}
         #[repr(C)]
@@ -2310,7 +2454,7 @@ mod test {
                 Ok((
                     Cow::Borrowed(c"CREATE TABLE x(value BLOB)"),
                     Self {
-                        base: ffi::sqlite3_vtab::default(),
+                        base: super::VTabBase::default(),
                     },
                 ))
             }
@@ -2347,11 +2491,11 @@ mod test {
         }
 
         impl UpdateVTab for SubTypeVTab {
-            fn delete(&mut self, _arg: crate::types::ValueRef<'_>) -> Result<()> {
+            fn delete(&self, _arg: crate::types::ValueRef<'_>) -> Result<()> {
                 Ok(())
             }
 
-            fn insert(&mut self, args: &Inserts<'_>) -> Result<i64> {
+            fn insert(&self, args: &Inserts<'_>) -> Result<i64> {
                 // args[0]: old rowid (NULL for new rows)
                 // args[1]: new rowid
                 // args[2]: first column value
@@ -2359,7 +2503,7 @@ mod test {
                 Ok(0)
             }
 
-            fn update(&mut self, _args: &Updates<'_>) -> Result<()> {
+            fn update(&self, _args: &Updates<'_>) -> Result<()> {
                 Ok(())
             }
         }

@@ -71,7 +71,7 @@ const CARRAY_COLUMN_POINTER: c_int = 1;
 #[repr(C)]
 struct ArrayTab {
     /// Base class. Must be first
-    base: ffi::sqlite3_vtab,
+    base: super::VTabBase,
 }
 unsafe impl Send for ArrayTab {}
 
@@ -95,7 +95,7 @@ unsafe impl VTab for ArrayTab {
         debug_assert_eq!(Ok(table_name), MODULE_NAME.to_str());
         debug_assert_eq!(args.len(), 0);
         let vtab = Self {
-            base: ffi::sqlite3_vtab::default(),
+            base: super::VTabBase::default(),
         };
         Ok((Cow::Borrowed(c"CREATE TABLE x(value,pointer hidden)"), vtab))
     }

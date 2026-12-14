@@ -6,7 +6,7 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 #[test]
 fn test_dummy_module() -> rusqlite::Result<()> {
     use rusqlite::vtab::{
-        Context, Filters, IndexInfo, Module, VTab, VTabConnection, VTabCursor, sqlite3_vtab,
+        Context, Filters, IndexInfo, Module, VTab, VTabBase, VTabConnection, VTabCursor,
         sqlite3_vtab_cursor,
     };
     use rusqlite::{Connection, Result, version_number};
@@ -19,7 +19,7 @@ fn test_dummy_module() -> rusqlite::Result<()> {
     #[repr(C)]
     struct DummyTab {
         /// Base class. Must be first
-        base: sqlite3_vtab,
+        base: VTabBase,
     }
     unsafe impl Send for DummyTab {}
 
@@ -37,7 +37,7 @@ fn test_dummy_module() -> rusqlite::Result<()> {
         ) -> Result<(Cow<'static, CStr>, Self)> {
             debug_assert_eq!(aux, None);
             let vtab = Self {
-                base: sqlite3_vtab::default(),
+                base: VTabBase::default(),
             };
             Ok((Cow::Borrowed(c"CREATE TABLE x(value)"), vtab))
         }

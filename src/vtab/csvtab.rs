@@ -58,7 +58,7 @@ pub fn load_module(conn: &Connection) -> Result<()> {
 #[repr(C)]
 struct CsvTab {
     /// Base class. Must be first
-    base: ffi::sqlite3_vtab,
+    base: super::VTabBase,
     /// Name of the CSV file
     filename: String,
     has_headers: bool,
@@ -106,7 +106,7 @@ unsafe impl VTab for CsvTab {
         }
 
         let mut vtab = Self {
-            base: ffi::sqlite3_vtab::default(),
+            base: super::VTabBase::default(),
             filename: String::new(),
             has_headers: false,
             delimiter: b',',
