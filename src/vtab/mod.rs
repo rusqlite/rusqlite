@@ -12,56 +12,33 @@
 //!
 //! # Building a module
 //!
-//! Use [`Module::new()`] to create a base module, then chain `with_*` methods
-//! to enable additional capabilities if needed. Each method is only available when your
-//! virtual table type implements the corresponding trait.
+//! Choose a constructor for the callbacks your table implements.
+//!
+//! | Constructor | Required trait | Table capabilities |
+//! |-------------|----------------|--------------------|
+//! | [`Module::eponymous_only_module`] | [`VTab`] | Eponymous-only, read-only |
+//! | [`Module::read_only_module`] | [`CreateVTab`] | Read-only, with creation determined by [`VTabKind`] |
+//! | [`Module::update_module`] | [`UpdateVTab`] | INSERT, UPDATE and DELETE |
+//! | [`Module::update_module_with_tx`] | [`TransactionVTab`] | Writes and transaction callbacks |
+//! | [`Module::update_module_with_savepoints`] | [`SavepointVTab`] | Writes, transactions and savepoints |
+//!
+//! Chain optional callbacks on the resulting module. Use [`Module::without_rowid`]
+//! for a table declared with `WITHOUT ROWID`.
 //!
 //! ```rust,ignore
-//! use rusqlite::vtab::{Module, VTab, CreateVTab, VTabKind};
+//! use rusqlite::vtab::Module;
 //!
-//! // Eponymous-only read-only table (simplest case)
-//! const SIMPLE: &Module<MyVTab> = &Module::new();
-//!
-//! // Read-only table with CREATE VIRTUAL TABLE support
-//! const READ_ONLY: &Module<MyVTab> = &Module::new().with_create();
-//!
-//! // Writable table with transaction support
-//! const WITH_TX: &Module<MyVTab> = &Module::new()
-//!     .with_update()
-//!     .with_transactions();
-//!
-//! // Table with rename support (for ALTER TABLE RENAME)
-//! const RENAMEABLE: &Module<MyVTab> = &Module::new()
-//!     .with_create()
-//!     .with_rename();
-//!
-//! // Table with integrity checking (PRAGMA integrity_check support)
-//! // Requires the `modern_sqlite` feature (SQLite >= 3.44.0)
-//! #[cfg(feature = "modern_sqlite")]
-//! const WITH_INTEGRITY: &Module<MyVTab> = &Module::new()
-//!     .with_create()
-//!     .with_integrity();
+//! const RENAMEABLE: Module<MyVTab> = Module::read_only_module().with_rename();
+//! const WRITABLE: Module<MyVTab> = Module::update_module_with_savepoints()
+//!     .with_shadow_name();
 //! ```
 //!
-//! ## Available capabilities
-//!
-//! | Method | Trait Required | Description |
+//! | Method | Required trait | Description |
 //! |--------|----------------|-------------|
-//! | [`with_create()`](Module::with_create) | [`CreateVTab`] | Enable `CREATE VIRTUAL TABLE` support |
-//! | [`with_update()`](Module::with_update) | [`UpdateVTab`] | Enable INSERT/UPDATE/DELETE |
-//! | [`with_transactions()`](Module::with_transactions) | [`TransactionVTab`] | Enable transaction callbacks |
-//! | [`with_savepoints()`](Module::with_savepoints) | [`SavepointVTab`] | Enable nested transactions |
 //! | [`with_rename()`](Module::with_rename) | [`RenameVTab`] | Enable `ALTER TABLE RENAME` |
 //! | [`with_find_function()`](Module::with_find_function) | [`FindFunctionVTab`] | Enable SQL function overloading |
 //! | [`with_shadow_name()`](Module::with_shadow_name) | [`ShadowNameVTab`] | Identify shadow tables |
 //! | [`with_integrity()`](Module::with_integrity) | [`IntegrityVTab`] | Enable `PRAGMA integrity_check` |
-//!
-//! ## Legacy module functions
-//!
-//! - [`Module::eponymous_only_module()`] - Eponymous-only read-only table
-//! - [`Module::read_only_module()`] - Read-only table with CREATE support
-//! - [`Module::update_module()`] - Writable table
-//! - [`Module::update_module_with_tx()`] - Writable table with transactions
 use std::borrow::Cow::{self, Borrowed, Owned};
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -180,11 +157,7 @@ impl<T: VTab> Module<T> {
                 xNext: Some(rust_next::<T::Cursor<'_>>),
                 xEof: Some(rust_eof::<T::Cursor<'_>>),
                 xColumn: Some(rust_column::<T::Cursor<'_>>),
-                xRowid: if T::WITHOUT_ROWID {
-                    None
-                } else {
-                    Some(rust_rowid::<T::Cursor<'_>>)
-                },
+                xRowid: Some(rust_rowid::<T::Cursor<'_>>),
                 xUpdate: None,
                 xBegin: None,
                 xSync: None,
@@ -198,13 +171,6 @@ impl<T: VTab> Module<T> {
         }
     }
 
-    /// Create a module with only the mandatory callbacks.
-    #[must_use]
-    #[allow(clippy::new_without_default)]
-    pub const fn new() -> Self {
-        Self::eponymous_only_module()
-    }
-
     /// Create a read-only virtual table implementation.
     ///
     /// Step 2 of [Creating New Virtual Table Implementations](https://sqlite.org/vtab.html#creating_new_virtual_table_implementations).
@@ -213,16 +179,7 @@ impl<T: VTab> Module<T> {
     where
         T: CreateVTab,
     {
-        Self::eponymous_only_module().with_create()
-    }
-
-    /// Enable CreateVTab callbacks.
-    #[must_use]
-    pub const fn with_create(self) -> Self
-    where
-        T: CreateVTab,
-    {
-        let mut module = self;
+        let mut module = Self::eponymous_only_module();
         match T::KIND {
             VTabKind::EponymousOnly => module,
             VTabKind::Eponymous => {
@@ -250,16 +207,7 @@ impl<T: VTab> Module<T> {
     where
         T: UpdateVTab,
     {
-        Self::read_only_module().with_update()
-    }
-
-    /// Enable UpdateVTab callbacks.
-    #[must_use]
-    pub const fn with_update(self) -> Self
-    where
-        T: UpdateVTab,
-    {
-        let mut module = self.with_create();
+        let mut module = Self::read_only_module();
         module.base.xUpdate = Some(rust_update::<T>);
         module
     }
@@ -272,16 +220,7 @@ impl<T: VTab> Module<T> {
     where
         T: TransactionVTab,
     {
-        Self::update_module().with_transactions()
-    }
-
-    /// Enable TransactionVTab callbacks.
-    #[must_use]
-    pub const fn with_transactions(self) -> Self
-    where
-        T: TransactionVTab,
-    {
-        let mut module = self;
+        let mut module = Self::update_module();
         module.base.xBegin = Some(rust_begin::<T>);
         module.base.xSync = Some(rust_sync::<T>);
         module.base.xCommit = Some(rust_commit::<T>);
@@ -289,7 +228,21 @@ impl<T: VTab> Module<T> {
         module
     }
 
-    /// Enable ShadowNameVTab callbacks.
+    /// Create a modifiable virtual table with transaction and savepoint support.
+    #[must_use]
+    pub const fn update_module_with_savepoints() -> Self
+    where
+        T: SavepointVTab,
+    {
+        let mut module = Self::update_module_with_tx();
+        module.base.iVersion = 2;
+        module.base.xSavepoint = Some(rust_savepoint::<T>);
+        module.base.xRelease = Some(rust_release_savepoint::<T>);
+        module.base.xRollbackTo = Some(rust_rollback_to::<T>);
+        module
+    }
+
+    /// Enable `xShadowName`.
     #[must_use]
     pub const fn with_shadow_name(mut self) -> Self
     where
@@ -302,36 +255,19 @@ impl<T: VTab> Module<T> {
         self
     }
 
-    /// Enable IntegrityVTab callbacks.
+    /// Enable `xIntegrity`.
     #[cfg(feature = "modern_sqlite")]
     #[must_use]
     pub const fn with_integrity(mut self) -> Self
     where
         T: IntegrityVTab,
     {
-        if self.base.iVersion < 4 {
-            self.base.iVersion = 4;
-        }
+        self.base.iVersion = 4;
         self.base.xIntegrity = Some(rust_integrity::<T>);
         self
     }
 
-    /// Enable SavepointVTab callbacks.
-    #[must_use]
-    pub const fn with_savepoints(mut self) -> Self
-    where
-        T: SavepointVTab,
-    {
-        if self.base.iVersion < 2 {
-            self.base.iVersion = 2;
-        }
-        self.base.xSavepoint = Some(rust_savepoint::<T>);
-        self.base.xRelease = Some(rust_release_savepoint::<T>);
-        self.base.xRollbackTo = Some(rust_rollback_to::<T>);
-        self
-    }
-
-    /// Enable FindFunctionVTab callbacks.
+    /// Enable `xFindFunction`.
     #[must_use]
     pub const fn with_find_function(mut self) -> Self
     where
@@ -341,7 +277,7 @@ impl<T: VTab> Module<T> {
         self
     }
 
-    /// Enable xRename.
+    /// Enable `xRename`.
     #[must_use]
     pub const fn with_rename(mut self) -> Self
     where
@@ -351,7 +287,7 @@ impl<T: VTab> Module<T> {
         self
     }
 
-    /// No `xRowid`
+    /// Omit `xRowid` for a table declared with `WITHOUT ROWID`.
     #[must_use]
     pub const fn without_rowid(mut self) -> Self {
         self.base.xRowid = None;
@@ -464,10 +400,6 @@ pub unsafe trait VTab: Sized + Send {
     where
         Self: 'a;
 
-    /// Whether this is a WITHOUT ROWID virtual table.
-    /// If set to true, the generated CREATE TABLE statement _must_ include WITHOUT ROWID.
-    const WITHOUT_ROWID: bool = false;
-
     /// Establish a new connection to an existing virtual table.
     ///
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xconnect_method))
@@ -536,7 +468,7 @@ pub trait UpdateVTab: CreateVTab {
     /// args[2]: ...`
     ///
     /// Return the new rowid.
-    /// If the VTab is a WITHOUT_ROWID table, then the returned "rowid" is ignored.
+    /// For a `WITHOUT ROWID` table, SQLite ignores the returned rowid.
     // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
     fn insert(&self, args: &Inserts<'_>) -> Result<i64>;
     /// Update: `args[0] != NULL: old rowid or PK, args[1]: new row id or PK,
@@ -2308,6 +2240,18 @@ mod test {
             }
         }
 
+        impl SavepointVTab for Tab {
+            fn savepoint(&self, _: c_int) -> Result<()> {
+                Ok(())
+            }
+            fn release(&self, _: c_int) -> Result<()> {
+                Ok(())
+            }
+            fn rollback_to(&self, _: c_int) -> Result<()> {
+                Ok(())
+            }
+        }
+
         #[repr(C)]
         struct Cursor<'a> {
             base: sqlite3_vtab_cursor,
@@ -2335,7 +2279,11 @@ mod test {
             }
         }
 
-        const MODULE: Module<Tab> = Module::new().with_update().with_transactions();
+        const MODULE: Module<Tab> = Module::update_module_with_savepoints();
+        assert_eq!(MODULE.base.iVersion, 2);
+        assert!(MODULE.base.xSavepoint.is_some());
+        assert!(MODULE.base.xRelease.is_some());
+        assert!(MODULE.base.xRollbackTo.is_some());
         let db = Connection::open_in_memory()?;
         db.create_module(c"reentrant", &MODULE, None)?;
         db.execute_batch(
