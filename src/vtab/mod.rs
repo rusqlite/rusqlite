@@ -196,7 +196,13 @@ impl<T: VTab> Module<T> {
         module
     }
 
-    /// No `xRowid`
+    /// No `xRowid`.
+    ///
+    /// Only use this for a virtual table whose schema (declared by
+    /// [`VTab::connect`] / [`CreateVTab::create`]) is a `WITHOUT ROWID`
+    /// table. SQLite calls `xRowid` for any other table, so a module without
+    /// it that declares a rowid table crashes when a query uses the rowid.
+    /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xrowid_method))
     #[must_use]
     pub const fn without_rowid(mut self) -> Self {
         self.base.xRowid = None;
