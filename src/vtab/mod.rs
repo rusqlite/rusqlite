@@ -200,8 +200,9 @@ impl<T: VTab> Module<T> {
     ///
     /// Only use this for a virtual table whose schema (declared by
     /// [`VTab::connect`] / [`CreateVTab::create`]) is a `WITHOUT ROWID`
-    /// table. SQLite calls `xRowid` for any other table, so a module without
-    /// it that declares a rowid table crashes when a query uses the rowid.
+    /// table. The `rusqlite-macros` feature checks this requirement when
+    /// the table is created or connected. Without that feature, a rowid schema
+    /// can cause SQLite to crash when a query uses the rowid.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xrowid_method))
     #[must_use]
     pub const fn without_rowid(mut self) -> Self {
@@ -1058,20 +1059,20 @@ impl InnerConnection {
         aux: Option<T::Aux>,
     ) -> Result<()> {
         let c_name = module_name.as_cstr()?;
-        let r = match aux {
-            Some(aux) => {
-                let boxed_aux: *mut T::Aux = Box::into_raw(Box::new(aux));
-                unsafe {
-                    ffi::sqlite3_create_module_v2(
-                        self.db(),
-                        c_name.as_ptr(),
-                        &raw const module.base,
-                        boxed_aux.cast::<c_void>(),
-                        Some(free_boxed_value::<T::Aux>),
-                    )
-                }
+        let check_schema = cfg!(feature = "rusqlite-macros") && module.base.xRowid.is_none();
+        let r = if aux.is_some() || check_schema {
+            let boxed_aux = Box::into_raw(Box::new(ModuleAux { aux, check_schema }));
+            unsafe {
+                ffi::sqlite3_create_module_v2(
+                    self.db(),
+                    c_name.as_ptr(),
+                    &raw const module.base,
+                    boxed_aux.cast::<c_void>(),
+                    Some(free_boxed_value::<ModuleAux<T::Aux>>),
+                )
             }
-            None => unsafe {
+        } else {
+            unsafe {
                 ffi::sqlite3_create_module_v2(
                     self.db(),
                     c_name.as_ptr(),
@@ -1079,9 +1080,157 @@ impl InnerConnection {
                     ptr::null_mut(),
                     None,
                 )
-            },
+            }
         };
         self.decode_result(r)
+    }
+}
+
+struct ModuleAux<A> {
+    aux: Option<A>,
+    check_schema: bool,
+}
+
+#[cfg(not(feature = "rusqlite-macros"))]
+fn check_without_rowid(_: &CStr) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(feature = "rusqlite-macros")]
+fn check_without_rowid(sql: &CStr) -> Result<()> {
+    use fallible_iterator::FallibleIterator as _;
+    use sqlite3_parser::Bump;
+    use sqlite3_parser::ast::{Cmd, CreateTableBody, Stmt, TabFlags};
+    use sqlite3_parser::lexer::sql::Parser;
+
+    let bump = Bump::new();
+    let cmd = Parser::new(&bump, sql.to_bytes())
+        .next()
+        .map_err(|err| Error::ModuleError(err.to_string()))?;
+    if let Some(Cmd::Stmt(Stmt::CreateTable {
+        body: CreateTableBody::ColumnsAndConstraints { flags, .. },
+        ..
+    })) = cmd
+        && flags.contains(TabFlags::WithoutRowid)
+    {
+        return Ok(());
+    }
+    Err(Error::ModuleError(
+        "Module::without_rowid requires a WITHOUT ROWID schema".into(),
+    ))
+}
+
+#[cfg(test)]
+mod without_rowid_tests {
+    use super::*;
+
+    #[repr(C)]
+    struct Table(sqlite3_vtab);
+
+    // SQLite owns and serializes access to the fields of sqlite3_vtab.
+    unsafe impl Send for Table {}
+
+    unsafe impl VTab for Table {
+        type Aux = &'static CStr;
+        type Cursor<'a> = Cursor;
+
+        fn connect(
+            _: &mut VTabConnection,
+            schema: Option<&Self::Aux>,
+            _: &str,
+            _: &str,
+            _: &str,
+            _: &[&str],
+        ) -> Result<(Cow<'static, CStr>, Self)> {
+            let schema = schema
+                .copied()
+                .unwrap_or(c"CREATE TABLE x(value PRIMARY KEY) WITHOUT ROWID");
+            Ok((Cow::Borrowed(schema), Self(sqlite3_vtab::default())))
+        }
+
+        fn best_index(&self, _: &mut IndexInfo) -> Result<bool> {
+            Ok(true)
+        }
+
+        fn open(&self) -> Result<Self::Cursor<'_>> {
+            unreachable!("these tests only create or prepare statements")
+        }
+    }
+
+    impl CreateVTab for Table {
+        const KIND: VTabKind = VTabKind::Default;
+    }
+
+    #[repr(C)]
+    struct Cursor(ffi::sqlite3_vtab_cursor);
+
+    unsafe impl VTabCursor for Cursor {
+        fn filter(&mut self, _: c_int, _: Option<&CStr>, _: &mut Filters<'_>) -> Result<()> {
+            unreachable!()
+        }
+
+        fn next(&mut self) -> Result<()> {
+            unreachable!()
+        }
+
+        fn eof(&self) -> bool {
+            unreachable!()
+        }
+
+        fn column(&self, _: &mut Context, _: c_int) -> Result<()> {
+            unreachable!()
+        }
+
+        fn rowid(&self) -> Result<i64> {
+            unreachable!()
+        }
+    }
+
+    const ROWID_SCHEMA: &CStr = c"CREATE TABLE x(value PRIMARY KEY) /* WITHOUT ROWID */";
+
+    #[test]
+    fn without_rowid_create() -> Result<()> {
+        const MODULE: Module<Table> = Module::read_only_module().without_rowid();
+        let db = Connection::open_in_memory()?;
+        db.create_module("valid", &MODULE, None)?;
+        db.execute_batch("CREATE VIRTUAL TABLE valid_table USING valid")?;
+        db.create_module("mismatch", &MODULE, Some(ROWID_SCHEMA))?;
+        let result = db.execute_batch("CREATE VIRTUAL TABLE mismatch_table USING mismatch");
+        if cfg!(feature = "rusqlite-macros") {
+            assert!(
+                result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("requires a WITHOUT ROWID schema")
+            );
+        } else {
+            result?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn without_rowid_connect() -> Result<()> {
+        const MODULE: Module<Table> = Module::eponymous_only_module().without_rowid();
+        const ROWID_MODULE: Module<Table> = Module::eponymous_only_module();
+        let db = Connection::open_in_memory()?;
+        db.create_module("valid", &MODULE, None)?;
+        db.prepare("SELECT value FROM valid")?;
+        db.create_module("mismatch", &MODULE, Some(ROWID_SCHEMA))?;
+        let result = db.prepare("SELECT value FROM mismatch");
+        if cfg!(feature = "rusqlite-macros") {
+            assert!(
+                result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("requires a WITHOUT ROWID schema")
+            );
+        } else {
+            result?;
+        }
+        db.create_module("rowid_table", &ROWID_MODULE, Some(ROWID_SCHEMA))?;
+        db.prepare("SELECT value FROM rowid_table")?;
+        Ok(())
     }
 }
 
@@ -1179,15 +1328,26 @@ unsafe extern "C" fn rust_create<T>(
 where
     T: CreateVTab,
 {
-    let aux = aux.cast::<T::Aux>();
     unsafe {
+        let aux = aux.cast::<ModuleAux<T::Aux>>().as_ref();
         let vec = match args(argv, argc) {
             Ok(vec) => vec,
             Err(e) => return to_sqlite_error(db, &e, err_msg),
         };
         match catch_unwind(|| {
             let mut conn = VTabConnection(db);
-            T::create(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..])
+            let (sql, vtab) = T::create(
+                &mut conn,
+                aux.and_then(|aux| aux.aux.as_ref()),
+                vec[0],
+                vec[1],
+                vec[2],
+                &vec[3..],
+            )?;
+            if aux.is_some_and(|aux| aux.check_schema) {
+                check_without_rowid(&sql)?;
+            }
+            Ok((sql, vtab))
         })
         .unwrap_or_else(|_| Err(Error::UnwindingPanic))
         {
@@ -1228,15 +1388,26 @@ unsafe extern "C" fn rust_connect<T>(
 where
     T: VTab,
 {
-    let aux = aux.cast::<T::Aux>();
     unsafe {
+        let aux = aux.cast::<ModuleAux<T::Aux>>().as_ref();
         let vec = match args(argv, argc) {
             Ok(vec) => vec,
             Err(e) => return to_sqlite_error(db, &e, err_msg),
         };
         match catch_unwind(|| {
             let mut conn = VTabConnection(db);
-            T::connect(&mut conn, aux.as_ref(), vec[0], vec[1], vec[2], &vec[3..])
+            let (sql, vtab) = T::connect(
+                &mut conn,
+                aux.and_then(|aux| aux.aux.as_ref()),
+                vec[0],
+                vec[1],
+                vec[2],
+                &vec[3..],
+            )?;
+            if aux.is_some_and(|aux| aux.check_schema) {
+                check_without_rowid(&sql)?;
+            }
+            Ok((sql, vtab))
         })
         .unwrap_or_else(|_| Err(Error::UnwindingPanic))
         {
