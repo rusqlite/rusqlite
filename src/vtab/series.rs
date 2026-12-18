@@ -52,7 +52,7 @@ bitflags::bitflags! {
 #[repr(C)]
 struct SeriesTab {
     /// Base class. Must be first
-    base: ffi::sqlite3_vtab,
+    base: super::VTabBase,
 }
 unsafe impl Send for SeriesTab {}
 
@@ -72,7 +72,7 @@ unsafe impl VTab for SeriesTab {
         debug_assert_eq!(Ok(module_name), MODULE_NAME.to_str());
         debug_assert_eq!(Ok(table_name), MODULE_NAME.to_str());
         let vtab = Self {
-            base: ffi::sqlite3_vtab::default(),
+            base: super::VTabBase::default(),
         };
         db.config(VTabConfig::Innocuous)?;
         Ok((

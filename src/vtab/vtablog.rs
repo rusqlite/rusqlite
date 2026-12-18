@@ -28,7 +28,7 @@ pub fn load_module(conn: &Connection) -> Result<()> {
 #[repr(C)]
 struct VTabLog {
     /// Base class. Must be first
-    base: ffi::sqlite3_vtab,
+    base: super::VTabBase,
     /// Associated connection
     db: *mut ffi::sqlite3,
     /// Number of rows in the table
@@ -97,7 +97,7 @@ impl VTabLog {
             return Err(Error::ModuleError("no schema defined".to_owned()));
         }
         let vtab = Self {
-            base: ffi::sqlite3_vtab::default(),
+            base: super::VTabBase::default(),
             db: unsafe { db.handle() },
             n_row: n_row.unwrap_or(10),
             i_inst,
@@ -200,12 +200,12 @@ impl CreateVTab for VTabLog {
 }
 
 impl UpdateVTab for VTabLog {
-    fn delete(&mut self, arg: ValueRef<'_>) -> Result<()> {
+    fn delete(&self, arg: ValueRef<'_>) -> Result<()> {
         println!("VTabLog::delete({}, {arg:?})", self.i_inst);
         Ok(())
     }
 
-    fn insert(&mut self, args: &Inserts<'_>) -> Result<i64> {
+    fn insert(&self, args: &Inserts<'_>) -> Result<i64> {
         println!(
             "VTabLog::insert({}, on_conflict:{:?}, {:?})",
             self.i_inst,
@@ -215,7 +215,7 @@ impl UpdateVTab for VTabLog {
         Ok(self.n_row)
     }
 
-    fn update(&mut self, args: &Updates<'_>) -> Result<()> {
+    fn update(&self, args: &Updates<'_>) -> Result<()> {
         println!(
             "VTabLog::update({}, on_conflict:{:?}, {:?})",
             self.i_inst,
@@ -230,22 +230,22 @@ impl UpdateVTab for VTabLog {
 }
 
 impl TransactionVTab for VTabLog {
-    fn begin(&mut self) -> Result<()> {
+    fn begin(&self) -> Result<()> {
         println!("VTabLog::begin({})", self.i_inst);
         Ok(())
     }
 
-    fn sync(&mut self) -> Result<()> {
+    fn sync(&self) -> Result<()> {
         println!("VTabLog::sync({})", self.i_inst);
         Ok(())
     }
 
-    fn commit(&mut self) -> Result<()> {
+    fn commit(&self) -> Result<()> {
         println!("VTabLog::commit({})", self.i_inst);
         Ok(())
     }
 
-    fn rollback(&mut self) -> Result<()> {
+    fn rollback(&self) -> Result<()> {
         println!("VTabLog::rollback({})", self.i_inst);
         Ok(())
     }

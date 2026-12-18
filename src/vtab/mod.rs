@@ -9,6 +9,36 @@
 //!    `USING` clause.
 //!
 //! (See [SQLite doc](http://sqlite.org/vtab.html))
+//!
+//! # Building a module
+//!
+//! Choose a constructor for the callbacks your table implements.
+//!
+//! | Constructor | Required trait | Table capabilities |
+//! |-------------|----------------|--------------------|
+//! | [`Module::eponymous_only_module`] | [`VTab`] | Eponymous-only, read-only |
+//! | [`Module::read_only_module`] | [`CreateVTab`] | Read-only, with creation determined by [`VTabKind`] |
+//! | [`Module::update_module`] | [`UpdateVTab`] | INSERT, UPDATE and DELETE |
+//! | [`Module::update_module_with_tx`] | [`TransactionVTab`] | Writes and transaction callbacks |
+//! | [`Module::update_module_with_savepoints`] | [`SavepointVTab`] | Writes, transactions and savepoints |
+//!
+//! Chain optional callbacks on the resulting module. Use [`Module::without_rowid`]
+//! for a table declared with `WITHOUT ROWID`.
+//!
+//! ```rust,ignore
+//! use rusqlite::vtab::Module;
+//!
+//! const RENAMEABLE: Module<MyVTab> = Module::read_only_module().with_rename();
+//! const WRITABLE: Module<MyVTab> = Module::update_module_with_savepoints()
+//!     .with_shadow_name();
+//! ```
+//!
+//! | Method | Required trait | Description |
+//! |--------|----------------|-------------|
+//! | [`with_rename()`](Module::with_rename) | [`RenameVTab`] | Enable `ALTER TABLE RENAME` |
+//! | [`with_find_function()`](Module::with_find_function) | [`FindFunctionVTab`] | Enable SQL function overloading |
+//! | [`with_shadow_name()`](Module::with_shadow_name) | [`ShadowNameVTab`] | Identify shadow tables |
+//! | [`with_integrity()`](Module::with_integrity) | [`IntegrityVTab`] | Enable `PRAGMA integrity_check` |
 use std::borrow::Cow::{self, Borrowed, Owned};
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -23,6 +53,8 @@ use crate::ffi::{sqlite3_context, sqlite3_free, sqlite3_value};
 use crate::error::{check, error_from_sqlite_code, to_sqlite_error};
 use crate::ffi;
 pub use crate::ffi::{sqlite3_vtab, sqlite3_vtab_cursor};
+#[cfg(feature = "functions")]
+use crate::functions::call_boxed_closure;
 use crate::types::{Assign, RawValue, ToSql, ValueRef};
 pub use crate::types::{ValueIter, Values};
 use crate::util::{alloc, cstr_from_ptr, free_boxed_value, from_raw_parts, from_raw_parts_mut};
@@ -196,7 +228,66 @@ impl<T: VTab> Module<T> {
         module
     }
 
-    /// No `xRowid`
+    /// Create a modifiable virtual table with transaction and savepoint support.
+    #[must_use]
+    pub const fn update_module_with_savepoints() -> Self
+    where
+        T: SavepointVTab,
+    {
+        let mut module = Self::update_module_with_tx();
+        module.base.iVersion = 2;
+        module.base.xSavepoint = Some(rust_savepoint::<T>);
+        module.base.xRelease = Some(rust_release_savepoint::<T>);
+        module.base.xRollbackTo = Some(rust_rollback_to::<T>);
+        module
+    }
+
+    /// Enable `xShadowName`.
+    #[must_use]
+    pub const fn with_shadow_name(mut self) -> Self
+    where
+        T: ShadowNameVTab,
+    {
+        if self.base.iVersion < 3 {
+            self.base.iVersion = 3;
+        }
+        self.base.xShadowName = Some(rust_shadow_name::<T>);
+        self
+    }
+
+    /// Enable `xIntegrity`.
+    #[cfg(feature = "modern_sqlite")]
+    #[must_use]
+    pub const fn with_integrity(mut self) -> Self
+    where
+        T: IntegrityVTab,
+    {
+        self.base.iVersion = 4;
+        self.base.xIntegrity = Some(rust_integrity::<T>);
+        self
+    }
+
+    /// Enable `xFindFunction`.
+    #[must_use]
+    pub const fn with_find_function(mut self) -> Self
+    where
+        T: FindFunctionVTab,
+    {
+        self.base.xFindFunction = Some(rust_find_function::<T>);
+        self
+    }
+
+    /// Enable `xRename`.
+    #[must_use]
+    pub const fn with_rename(mut self) -> Self
+    where
+        T: RenameVTab,
+    {
+        self.base.xRename = Some(rust_rename::<T>);
+        self
+    }
+
+    /// Omit `xRowid` for a table declared with `WITHOUT ROWID`.
     #[must_use]
     pub const fn without_rowid(mut self) -> Self {
         self.base.xRowid = None;
@@ -238,6 +329,18 @@ impl VTabConnection {
         check(unsafe { ffi::sqlite3_vtab_config(self.0, config as c_int) })
     }
 
+    /// Create a global stub function for vtab function overloading ([`FindFunctionVTab`]).
+    /// The stub will always throw an error if used directly.
+    pub fn overload_function<N: Name>(&mut self, name: N, num_args: c_int) -> Result<()> {
+        let name = name.as_cstr()?;
+        check(unsafe { ffi::sqlite3_overload_function(self.0, name.as_ptr(), num_args) })
+    }
+
+    /// Set the rowid returned by [`Connection::last_insert_rowid`].
+    pub fn set_last_insert_rowid(&mut self, rowid: i64) {
+        unsafe { ffi::sqlite3_set_last_insert_rowid(self.0, rowid) }
+    }
+
     /// Get access to the underlying SQLite database connection handle.
     ///
     /// # Warning
@@ -256,18 +359,34 @@ impl VTabConnection {
     }
 }
 
+/// SQLite-owned header of a virtual table. This must be the first field of a
+/// [`VTab`]. Initialize it with [`VTabBase::default`].
+///
+/// SQLite can update the reference count and error message even while a cursor
+/// borrows the table. The header must therefore permit mutation through shared
+/// references.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct VTabBase(std::cell::UnsafeCell<sqlite3_vtab>);
+
 /// Eponymous-only virtual table instance trait.
+///
+/// SQLite may call back into the same table while a method is running. For
+/// example, a shadow table write in [`UpdateVTab::insert`] can trigger
+/// [`TransactionVTab::rollback`] before the write returns. Cursors can also
+/// borrow the table across calls. Use interior mutability for table state
+/// and account for reentry before holding a borrow or lock across SQLite calls.
 ///
 /// # Safety
 ///
 /// The first item in a struct implementing `VTab` must be
-/// [`crate::vtab::sqlite3_vtab`], and the struct must be `#[repr(C)]`.
+/// [`VTabBase`], and the struct must be `#[repr(C)]`.
 ///
 /// ```rust,ignore
 /// #[repr(C)]
 /// struct MyTab {
 ///    /// Base class. Must be first
-///    base: rusqlite::vtab::sqlite3_vtab,
+///    base: rusqlite::vtab::VTabBase,
 ///    /* Virtual table implementations will typically add additional fields */
 /// }
 /// ```
@@ -344,16 +463,28 @@ pub trait CreateVTab: VTab {
 /// (See [SQLite doc](https://sqlite.org/vtab.html#xupdate))
 pub trait UpdateVTab: CreateVTab {
     /// Delete rowid or PK
-    fn delete(&mut self, arg: ValueRef<'_>) -> Result<()>;
+    fn delete(&self, arg: ValueRef<'_>) -> Result<()>;
     /// Insert: `args[0] == NULL: old rowid or PK, args[1]: new rowid or PK,
     /// args[2]: ...`
     ///
     /// Return the new rowid.
+    /// For a `WITHOUT ROWID` table, SQLite ignores the returned rowid.
     // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
-    fn insert(&mut self, args: &Inserts<'_>) -> Result<i64>;
+    fn insert(&self, args: &Inserts<'_>) -> Result<i64>;
     /// Update: `args[0] != NULL: old rowid or PK, args[1]: new row id or PK,
     /// args[2]: ...`
-    fn update(&mut self, args: &Updates<'_>) -> Result<()>;
+    fn update(&self, args: &Updates<'_>) -> Result<()>;
+}
+
+/// Virtual table that supports renaming via ALTER TABLE RENAME.
+///
+/// See [SQLite doc](https://sqlite.org/vtab.html#the_xrename_method)
+pub trait RenameVTab: CreateVTab {
+    /// Notify the virtual table that it will be given a new name.
+    ///
+    /// If this method returns `Ok(())`, SQLite renames the table.
+    /// If this method returns an error, the renaming is prevented.
+    fn rename(&self, new_name: &str) -> Result<()>;
 }
 
 /// Writable virtual table instance with transaction support trait.
@@ -361,29 +492,247 @@ pub trait UpdateVTab: CreateVTab {
 /// See [SQLite doc](https://sqlite.org/vtab.html#the_xbegin_method)
 pub trait TransactionVTab: UpdateVTab {
     /// Start a new transaction
-    fn begin(&mut self) -> Result<()> {
+    fn begin(&self) -> Result<()> {
         Ok(())
     }
     /// Begin two-phase commit
-    fn sync(&mut self) -> Result<()> {
+    fn sync(&self) -> Result<()> {
         Ok(())
     }
     /// Commit the current transaction
-    fn commit(&mut self) -> Result<()> {
+    fn commit(&self) -> Result<()> {
         Ok(())
     }
     /// Abandon the current transaction
-    fn rollback(&mut self) -> Result<()> {
+    fn rollback(&self) -> Result<()> {
         Ok(())
     }
 }
 
+/// Virtual table with savepoint (nested transaction) support.
+///
+/// These methods are only called between [`TransactionVTab::begin`] and
+/// [`TransactionVTab::commit`]/[`TransactionVTab::rollback`].
+///
+/// See [SQLite doc](https://sqlite.org/vtab.html#xsavepoint)
+pub trait SavepointVTab: TransactionVTab {
+    /// Save current state as savepoint N.
+    ///
+    /// A subsequent call to [`rollback_to`](Self::rollback_to) with the same N
+    /// means the virtual table state should return to what it was when this
+    /// method was called.
+    fn savepoint(&self, savepoint_id: c_int) -> Result<()>;
+
+    /// Invalidate all savepoints where N >= `savepoint_id`.
+    fn release(&self, savepoint_id: c_int) -> Result<()>;
+
+    /// Return to the state when [`savepoint`](Self::savepoint) was called with
+    /// `savepoint_id`.
+    ///
+    /// This invalidates all savepoints with N > `savepoint_id`.
+    fn rollback_to(&self, savepoint_id: c_int) -> Result<()>;
+}
+
+/// Virtual table that uses shadow tables.
+///
+/// Implement this trait to allow SQLite to identify shadow tables belonging
+/// to this virtual table. When `SQLITE_DBCONFIG_DEFENSIVE` is enabled,
+/// shadow tables become read-only for ordinary SQL statements.
+///
+/// See [SQLite doc](https://sqlite.org/vtab.html#the_xshadowname_method)
+pub trait ShadowNameVTab {
+    /// Returns `true` if the given suffix identifies a shadow table.
+    ///
+    /// For example, if your virtual table "foo" uses shadow tables named
+    /// "foo_content" and "foo_index", this should return `true` for
+    /// "content" and "index".
+    fn shadow_name(suffix: &str) -> bool;
+}
+
+/// Virtual table that supports integrity checking.
+///
+/// Implement this trait to participate in `PRAGMA integrity_check` and
+/// `PRAGMA quick_check`.
+///
+/// Requires SQLite >= 3.44.0.
+///
+/// See [SQLite doc](https://sqlite.org/vtab.html#the_xintegrity_method)
+#[cfg(feature = "modern_sqlite")]
+pub trait IntegrityVTab: VTab {
+    /// Check the integrity of the virtual table content.
+    ///
+    /// - `schema`: The schema name ("main", "temp", etc.)
+    /// - `table`: The virtual table name
+    /// - `flags`: 0 for `integrity_check`, 1 for `quick_check`
+    ///
+    /// Return `Ok(None)` if no problems are found.
+    /// Return `Ok(Some(message))` to report an integrity problem.
+    /// Return `Err(...)` only if the integrity check itself fails (e.g., OOM).
+    fn integrity(&self, schema: &str, table: &str, flags: c_int) -> Result<Option<String>>;
+}
+
+/// A wrapper for SQL functions that can be returned from [`FindFunctionVTab::find_function`].
+///
+/// This type stores a closure and provides the raw function pointer and user data
+/// needed for xFindFunction. Store instances of this type in your virtual table
+/// struct to ensure they remain valid for the vtab's lifetime.
+///
+/// Requires the `functions` feature.
+///
+/// # Example
+///
+/// ```rust,ignore
+/// use rusqlite::vtab::{VTabBase, VTabFunc, FindFunctionResult};
+///
+/// #[repr(C)]
+/// struct MyVTab {
+///     base: VTabBase,
+///     // Store the function to keep it alive
+///     my_func: VTabFunc<fn(&mut functions::Context<'_>) -> Result<i64>>,
+/// }
+///
+/// impl MyVTab {
+///     fn new() -> Self {
+///         Self {
+///             base: Default::default(),
+///             my_func: VTabFunc::new(|ctx| {
+///                 let val: i64 = ctx.get(0)?;
+///                 Ok(val * 2)
+///             }),
+///         }
+///     }
+/// }
+/// ```
+#[cfg(feature = "functions")]
+pub struct VTabFunc<F> {
+    func: F,
+}
+
+#[cfg(feature = "functions")]
+impl<F, T> VTabFunc<F>
+where
+    F: Fn(&mut crate::functions::Context<'_>) -> Result<T>,
+    T: crate::functions::SqlFnOutput,
+{
+    /// Create a new virtual table function wrapper.
+    ///
+    /// The closure receives a [`functions::Context`](crate::functions::Context)
+    /// and should return a [`Result<T>`] where `T` implements
+    /// [`SqlFnOutput`](crate::functions::SqlFnOutput).
+    pub fn new(func: F) -> Self {
+        Self { func }
+    }
+
+    /// Get a [`FindFunctionResult::Overload`] that can be returned from
+    /// [`FindFunctionVTab::find_function`].
+    pub fn as_overload(&self) -> FindFunctionResult {
+        FindFunctionResult::Overload {
+            func: call_boxed_closure::<F, T>,
+            user_data: (&self.func as *const F).cast_mut().cast(),
+        }
+    }
+
+    /// Get a [`FindFunctionResult::Indexable`] that can be returned from
+    /// [`FindFunctionVTab::find_function`].
+    ///
+    /// The `function_idx` value will appear in `IndexInfo::operator`
+    /// during [`VTab::best_index`] as the value of [`IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_FUNCTION`].
+    pub fn as_indexable(&self, function_idx: u8) -> FindFunctionResult {
+        FindFunctionResult::Indexable {
+            func: call_boxed_closure::<F, T>,
+            user_data: (&self.func as *const F).cast_mut().cast(),
+            function_idx,
+        }
+    }
+}
+
+/// Result of [`FindFunctionVTab::find_function`].
+///
+/// Specifies how to overload a function within a virtual table query.
+///
+/// For a high-level API, use [`VTabFunc`] (requires `functions` feature) to
+/// create these values from closures. The raw variants are available for
+/// advanced use cases or when the `functions` feature is not enabled.
+#[derive(Clone, Copy)]
+pub enum FindFunctionResult {
+    /// No function overload; use the default function.
+    None,
+    /// Overload the function with the provided implementation.
+    ///
+    /// The function pointer and user data will be used instead of
+    /// the default SQL function.
+    ///
+    /// For a safer API, use [`VTabFunc::as_overload`].
+    Overload {
+        /// The function implementation (same signature as scalar functions).
+        func: unsafe extern "C" fn(
+            ctx: *mut ffi::sqlite3_context,
+            argc: c_int,
+            argv: *mut *mut ffi::sqlite3_value,
+        ),
+        /// User data passed to the function as `sqlite3_user_data()`.
+        ///
+        /// Must remain valid for the lifetime of the virtual table.
+        user_data: *mut c_void,
+    },
+    /// Overload the function and mark it as indexable.
+    ///
+    /// This enables the function to be used in WHERE clauses with
+    /// optimization support (e.g., `WHERE geopoly_overlap(col, ?)`).
+    ///
+    /// The `constraint_op` must be `SQLITE_INDEX_CONSTRAINT_FUNCTION`.
+    /// This value will appear in `sqlite3_index_info.aConstraint[].op` during
+    /// [`VTab::best_index`].
+    ///
+    /// For a safer API, use [`VTabFunc::as_indexable`].
+    ///
+    /// Requires SQLite >= 3.25.0.
+    Indexable {
+        /// The function implementation.
+        func: unsafe extern "C" fn(
+            ctx: *mut ffi::sqlite3_context,
+            argc: c_int,
+            argv: *mut *mut ffi::sqlite3_value,
+        ),
+        /// User data passed to the function.
+        user_data: *mut c_void,
+        /// Function index which will be passed as `SQLITE_INDEX_CONSTRAINT_FUNCTION` to [`VTab::best_index`].
+        function_idx: u8,
+    },
+}
+
+/// Virtual table with function overloading support.
+///
+/// Implement this trait to allow the virtual table to provide custom
+/// implementations of SQL functions when used with this table's columns.
+///
+/// This is used during `sqlite3_prepare()` to check if the virtual table
+/// wants to overload a function. The function is only considered for
+/// overloading when a column from this virtual table is the first argument.
+///
+/// See [SQLite doc](https://sqlite.org/vtab.html#the_xfindfunction_method)
+pub trait FindFunctionVTab: VTab {
+    /// Check if the virtual table wants to overload a function.
+    ///
+    /// - `n_arg`: Number of arguments the function is called with
+    /// - `name`: Name of the function being looked up
+    ///
+    /// Return [`FindFunctionResult::None`] if no overloading is desired.
+    /// Return [`FindFunctionResult::Overload`] to provide a custom implementation.
+    /// Return [`FindFunctionResult::Indexable`] to provide a custom implementation
+    /// (requires SQLite >= 3.25.0).
+    fn find_function(&self, n_arg: c_int, name: &str) -> FindFunctionResult;
+}
+
 /// Index constraint operator.
 /// See [Virtual Table Constraint Operator Codes](https://sqlite.org/c3ref/c_index_constraint_eq.html) for details.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq, Copy, Clone)]
 #[allow(missing_docs)]
 #[expect(non_camel_case_types)]
+#[non_exhaustive]
 pub enum IndexConstraintOp {
+    /// Unknown/unsupported index constraint which should be ignored
+    UNKNOWN(u8),
     SQLITE_INDEX_CONSTRAINT_EQ,
     SQLITE_INDEX_CONSTRAINT_GT,
     SQLITE_INDEX_CONSTRAINT_LE,
@@ -402,6 +751,8 @@ pub enum IndexConstraintOp {
     SQLITE_INDEX_CONSTRAINT_OFFSET,       // 3.38.0
     SQLITE_INDEX_CONSTRAINT_FUNCTION(u8), // 3.25.0
 }
+
+const SQLITE_INDEX_CONSTRAINT_FUNCTION: u8 = 150;
 
 impl From<u8> for IndexConstraintOp {
     fn from(code: u8) -> Self {
@@ -422,7 +773,37 @@ impl From<u8> for IndexConstraintOp {
             72 => Self::SQLITE_INDEX_CONSTRAINT_IS,
             73 => Self::SQLITE_INDEX_CONSTRAINT_LIMIT,
             74 => Self::SQLITE_INDEX_CONSTRAINT_OFFSET,
-            v => Self::SQLITE_INDEX_CONSTRAINT_FUNCTION(v),
+            v if v >= SQLITE_INDEX_CONSTRAINT_FUNCTION => {
+                Self::SQLITE_INDEX_CONSTRAINT_FUNCTION(v - SQLITE_INDEX_CONSTRAINT_FUNCTION)
+            }
+            v => Self::UNKNOWN(v),
+        }
+    }
+}
+
+impl From<IndexConstraintOp> for u8 {
+    fn from(value: IndexConstraintOp) -> u8 {
+        match value {
+            IndexConstraintOp::UNKNOWN(v) => v,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_EQ => 2,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_GT => 4,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_LE => 8,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_LT => 16,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_GE => 32,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_MATCH => 64,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_LIKE => 65,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_GLOB => 66,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_REGEXP => 67,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_NE => 68,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_ISNOT => 69,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_ISNOTNULL => 70,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_ISNULL => 71,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_IS => 72,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_LIMIT => 73,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_OFFSET => 74,
+            IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_FUNCTION(v) => {
+                v + SQLITE_INDEX_CONSTRAINT_FUNCTION
+            }
         }
     }
 }
@@ -810,6 +1191,7 @@ pub unsafe trait VTabCursor: Sized {
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xcolumn_method))
     fn column(&self, ctx: &mut Context, i: c_int) -> Result<()>;
     /// Return the rowid of row that the cursor is currently pointing at.
+    /// Will not be called if the vtab is WITHOUT ROWID.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xrowid_method))
     fn rowid(&self) -> Result<i64>;
 }
@@ -1537,6 +1919,151 @@ where
     }
 }
 
+unsafe extern "C" fn rust_savepoint<T>(vtab: *mut sqlite3_vtab, n: c_int) -> c_int
+where
+    T: SavepointVTab,
+{
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).savepoint(n)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
+}
+
+unsafe extern "C" fn rust_release_savepoint<T>(vtab: *mut sqlite3_vtab, n: c_int) -> c_int
+where
+    T: SavepointVTab,
+{
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).release(n)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
+}
+
+unsafe extern "C" fn rust_rollback_to<T>(vtab: *mut sqlite3_vtab, n: c_int) -> c_int
+where
+    T: SavepointVTab,
+{
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).rollback_to(n)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
+}
+
+unsafe extern "C" fn rust_rename<T>(vtab: *mut sqlite3_vtab, new_name: *const c_char) -> c_int
+where
+    T: RenameVTab,
+{
+    unsafe {
+        let result = catch_unwind(|| {
+            let vt = vtab.cast::<T>();
+            (*vt).rename(CStr::from_ptr(new_name).to_str()?)
+        })
+        .unwrap_or(Err(Error::UnwindingPanic));
+        vtab_error(vtab, result)
+    }
+}
+
+unsafe extern "C" fn rust_shadow_name<T>(suffix: *const c_char) -> c_int
+where
+    T: ShadowNameVTab,
+{
+    let suffix_str = match unsafe { CStr::from_ptr(suffix) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return 0,
+    };
+    catch_unwind(|| T::shadow_name(suffix_str)).unwrap_or(false) as c_int
+}
+
+#[cfg(feature = "modern_sqlite")]
+unsafe extern "C" fn rust_integrity<T>(
+    vtab: *mut sqlite3_vtab,
+    schema: *const c_char,
+    table: *const c_char,
+    flags: c_int,
+    pz_err: *mut *mut c_char,
+) -> c_int
+where
+    T: IntegrityVTab,
+{
+    let result = catch_unwind(|| unsafe {
+        let schema = CStr::from_ptr(schema).to_str()?;
+        let table = CStr::from_ptr(table).to_str()?;
+        (*vtab.cast::<T>()).integrity(schema, table, flags)
+    })
+    .unwrap_or(Err(Error::UnwindingPanic));
+    match result {
+        Ok(None) => ffi::SQLITE_OK,
+        Ok(Some(msg)) => match alloc(ptr::null_mut(), &msg) {
+            Ok(msg) => {
+                unsafe { *pz_err = msg };
+                ffi::SQLITE_OK
+            }
+            Err(_) => ffi::SQLITE_NOMEM,
+        },
+        Err(Error::SqliteFailure(err, _)) => err.extended_code.into(),
+        Err(_) => ffi::SQLITE_ERROR,
+    }
+}
+
+unsafe extern "C" fn rust_find_function<T>(
+    vtab: *mut sqlite3_vtab,
+    n_arg: c_int,
+    z_name: *const c_char,
+    px_func: *mut Option<
+        unsafe extern "C" fn(
+            ctx: *mut ffi::sqlite3_context,
+            argc: c_int,
+            argv: *mut *mut ffi::sqlite3_value,
+        ),
+    >,
+    pp_arg: *mut *mut c_void,
+) -> c_int
+where
+    T: FindFunctionVTab,
+{
+    let name = match unsafe { CStr::from_ptr(z_name) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return 0,
+    };
+    match catch_unwind(|| unsafe { (*vtab.cast::<T>()).find_function(n_arg, name) })
+        .unwrap_or(FindFunctionResult::None)
+    {
+        FindFunctionResult::None => 0,
+        FindFunctionResult::Overload { func, user_data } => {
+            unsafe {
+                *px_func = Some(func);
+                *pp_arg = user_data;
+            }
+            1
+        }
+        FindFunctionResult::Indexable {
+            func,
+            user_data,
+            function_idx,
+        } => {
+            unsafe {
+                *px_func = Some(func);
+                *pp_arg = user_data;
+            }
+            u8::from(IndexConstraintOp::SQLITE_INDEX_CONSTRAINT_FUNCTION(
+                function_idx,
+            )) as c_int
+        }
+    }
+}
+
 /// Virtual table cursors can set an error message by assigning a string to
 /// `zErrMsg`.
 unsafe fn cursor_error<T>(cursor: *mut sqlite3_vtab_cursor, result: Result<T>) -> c_int {
@@ -1634,6 +2161,150 @@ mod test {
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     #[test]
+    #[cfg(not(miri))]
+    fn rollback_during_insert() -> crate::Result<()> {
+        use super::*;
+        use std::cell::Cell;
+
+        #[repr(C)]
+        struct Tab {
+            base: VTabBase,
+            db: *mut ffi::sqlite3,
+            rolled_back: Cell<bool>,
+        }
+
+        // SQLite invokes this table only through its owning connection.
+        unsafe impl Send for Tab {}
+
+        unsafe impl VTab for Tab {
+            type Aux = ();
+            type Cursor<'a> = Cursor<'a>;
+
+            fn connect(
+                db: &mut VTabConnection,
+                _: Option<&()>,
+                _: &str,
+                _: &str,
+                _: &str,
+                _: &[&str],
+            ) -> Result<(Cow<'static, CStr>, Self)> {
+                Ok((
+                    Borrowed(c"CREATE TABLE x(value)"),
+                    Self {
+                        base: VTabBase::default(),
+                        db: unsafe { db.handle() },
+                        rolled_back: Cell::new(false),
+                    },
+                ))
+            }
+
+            fn best_index(&self, _: &mut IndexInfo) -> Result<bool> {
+                Ok(true)
+            }
+
+            fn open(&self) -> Result<Cursor<'_>> {
+                Ok(Cursor {
+                    base: Default::default(),
+                    table: self,
+                    done: false,
+                })
+            }
+        }
+
+        impl CreateVTab for Tab {
+            const KIND: VTabKind = VTabKind::Default;
+        }
+
+        impl UpdateVTab for Tab {
+            fn delete(&self, _: ValueRef<'_>) -> Result<()> {
+                unreachable!()
+            }
+            fn update(&self, _: &Updates<'_>) -> Result<()> {
+                unreachable!()
+            }
+
+            fn insert(&self, _: &Inserts<'_>) -> Result<i64> {
+                // Use a duplicate key to trigger rollback without filling a disk.
+                // The connection stays alive for the duration of this callback.
+                let db = unsafe { Connection::from_handle(self.db)? };
+                let result = db.execute("INSERT OR ROLLBACK INTO backing VALUES (1)", []);
+                assert!(self.rolled_back.get(), "expected nested xRollback");
+                result.map(|_| 1)
+            }
+        }
+
+        impl TransactionVTab for Tab {
+            fn rollback(&self) -> Result<()> {
+                self.rolled_back.set(true);
+                Ok(())
+            }
+        }
+
+        impl SavepointVTab for Tab {
+            fn savepoint(&self, _: c_int) -> Result<()> {
+                Ok(())
+            }
+            fn release(&self, _: c_int) -> Result<()> {
+                Ok(())
+            }
+            fn rollback_to(&self, _: c_int) -> Result<()> {
+                Ok(())
+            }
+        }
+
+        #[repr(C)]
+        struct Cursor<'a> {
+            base: sqlite3_vtab_cursor,
+            table: &'a Tab,
+            done: bool,
+        }
+
+        unsafe impl VTabCursor for Cursor<'_> {
+            fn filter(&mut self, _: c_int, _: Option<&CStr>, _: &mut Filters<'_>) -> Result<()> {
+                self.done = false;
+                Ok(())
+            }
+            fn next(&mut self) -> Result<()> {
+                self.done = true;
+                Ok(())
+            }
+            fn eof(&self) -> bool {
+                self.done
+            }
+            fn column(&self, ctx: &mut Context, _: c_int) -> Result<()> {
+                ctx.set_result(self.table.rolled_back.get())
+            }
+            fn rowid(&self) -> Result<i64> {
+                Ok(1)
+            }
+        }
+
+        const MODULE: Module<Tab> = Module::update_module_with_savepoints();
+        assert_eq!(MODULE.base.iVersion, 2);
+        assert!(MODULE.base.xSavepoint.is_some());
+        assert!(MODULE.base.xRelease.is_some());
+        assert!(MODULE.base.xRollbackTo.is_some());
+        let db = Connection::open_in_memory()?;
+        db.create_module(c"reentrant", &MODULE, None)?;
+        db.execute_batch(
+            "CREATE TABLE backing(id INTEGER PRIMARY KEY);
+                          INSERT INTO backing VALUES(1);
+                          CREATE VIRTUAL TABLE t USING reentrant;
+                          BEGIN;",
+        )?;
+        let mut stmt = db.prepare("SELECT value FROM t")?;
+        let mut rows = stmt.query([])?;
+        assert!(!rows.next()?.unwrap().get::<_, bool>(0)?);
+        let err = db.execute("INSERT INTO t VALUES (1)", []).unwrap_err();
+        assert_eq!(
+            err.sqlite_error_code(),
+            Some(ffi::ErrorCode::ConstraintViolation)
+        );
+        assert!(db.is_autocommit());
+        Ok(())
+    }
+
+    #[test]
     fn test_dequote() {
         assert_eq!("", super::dequote(""));
         assert_eq!("'", super::dequote("'"));
@@ -1708,7 +2379,7 @@ mod test {
 
         #[repr(C)]
         struct SubTypeVTab {
-            base: ffi::sqlite3_vtab,
+            base: super::VTabBase,
         }
         unsafe impl Send for SubTypeVTab {}
         #[repr(C)]
@@ -1731,7 +2402,7 @@ mod test {
                 Ok((
                     Cow::Borrowed(c"CREATE TABLE x(value BLOB)"),
                     Self {
-                        base: ffi::sqlite3_vtab::default(),
+                        base: super::VTabBase::default(),
                     },
                 ))
             }
@@ -1768,11 +2439,11 @@ mod test {
         }
 
         impl UpdateVTab for SubTypeVTab {
-            fn delete(&mut self, _arg: crate::types::ValueRef<'_>) -> Result<()> {
+            fn delete(&self, _arg: crate::types::ValueRef<'_>) -> Result<()> {
                 Ok(())
             }
 
-            fn insert(&mut self, args: &Inserts<'_>) -> Result<i64> {
+            fn insert(&self, args: &Inserts<'_>) -> Result<i64> {
                 // args[0]: old rowid (NULL for new rows)
                 // args[1]: new rowid
                 // args[2]: first column value
@@ -1780,7 +2451,7 @@ mod test {
                 Ok(0)
             }
 
-            fn update(&mut self, _args: &Updates<'_>) -> Result<()> {
+            fn update(&self, _args: &Updates<'_>) -> Result<()> {
                 Ok(())
             }
         }
