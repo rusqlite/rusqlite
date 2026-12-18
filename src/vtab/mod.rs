@@ -1698,7 +1698,6 @@ mod test {
 
         use crate::ffi;
         use crate::functions::{FunctionFlags, SqlFnArg, SubType};
-        use crate::types::Value;
         use crate::vtab::{
             Context, CreateVTab, Filters, IndexConstraintOp, IndexInfo, Inserts, Module,
             UpdateVTab, Updates, VTab, VTabConnection, VTabCursor, VTabKind,
@@ -1722,6 +1721,7 @@ mod test {
         #[repr(C)]
         struct SubTypeVTabCursor {
             base: ffi::sqlite3_vtab_cursor,
+            eof: bool,
         }
 
         unsafe impl VTab for SubTypeVTab {
@@ -1767,6 +1767,7 @@ mod test {
             fn open(&self) -> Result<Self::Cursor<'_>> {
                 Ok(SubTypeVTabCursor {
                     base: ffi::sqlite3_vtab_cursor::default(),
+                    eof: true,
                 })
             }
         }
@@ -1800,20 +1801,27 @@ mod test {
                 _idx_str: Option<&CStr>,
                 args: &mut Filters<'_>,
             ) -> Result<()> {
-                FILTER_SUBTYPE.store(args.get_subtype(0), Ordering::SeqCst);
+                // Keep the constrained lookup empty, but expose a row for a full scan.
+                self.eof = !args.is_empty();
+                if self.eof {
+                    FILTER_SUBTYPE.store(args.get_subtype(0), Ordering::SeqCst);
+                }
                 Ok(())
             }
 
             fn next(&mut self) -> Result<()> {
+                self.eof = true;
                 Ok(())
             }
 
             fn eof(&self) -> bool {
-                true
+                self.eof
             }
 
             fn column(&self, ctx: &mut Context, _i: c_int) -> Result<()> {
-                ctx.set_result(Value::Null)
+                ctx.set_result(1_i64)?;
+                ctx.set_result_subtype(42);
+                Ok(())
             }
 
             fn rowid(&self) -> Result<i64> {
@@ -1851,6 +1859,26 @@ mod test {
             [],
         )?;
         assert_eq!(INSERT_SUBTYPE.load(Ordering::SeqCst), 225);
+
+        // A subtype-aware function can read the tag from the virtual table column.
+        db.create_scalar_function(
+            c"read_subtype",
+            1,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_SUBTYPE,
+            |ctx| Ok(ctx.get_subtype(0)),
+        )?;
+        let (value, tagged, untagged) = db.query_row(
+            "SELECT value, read_subtype(value), read_subtype(1) FROM st",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, u32>(1)?,
+                    row.get::<_, u32>(2)?,
+                ))
+            },
+        )?;
+        assert_eq!((value, tagged, untagged), (1, 42, 0));
 
         Ok(())
     }
