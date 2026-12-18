@@ -11,7 +11,10 @@
 //! The number situation is a little complicated due to the fact that all
 //! numbers in SQLite are stored as `INTEGER` (`i64`) or `REAL` (`f64`).
 //!
-//! [`ToSql`] and [`FromSql`] are implemented for all primitive number types.
+//! [`ToSql`] and [`FromSql`] are implemented for the primitive number types
+//! `i8`, `i16`, `i32`, `i64`, `isize`, `u8`, `u16`, `u32`, `f32` and `f64`.
+//! `u64` and `usize` are only implemented with the `fallible_uint` feature, and
+//! `i128` only with the `i128_blob` feature. `u128` is not supported.
 //! [`FromSql`] has different behaviour depending on the SQL and Rust types, and
 //! the value.
 //!
@@ -23,10 +26,11 @@
 //! * `INTEGER` to float: casts using `as` operator. Never fails.
 //! * `REAL` to float: casts using `as` operator. Never fails.
 //!
-//! [`ToSql`] always succeeds except when storing a `u64` or `usize` value that
-//! cannot fit in an `INTEGER` (`i64`). Also note that SQLite ignores column
-//! types, so if you store an `i64` in a column with type `REAL` it will be
-//! stored as an `INTEGER`, not a `REAL` (unless the column is part of a
+//! [`ToSql`] always succeeds except when storing a `u64` or `usize` value
+//! (with the `fallible_uint` feature) that cannot fit in an `INTEGER` (`i64`).
+//! Also note that SQLite ignores column types, so if you store an `i64` in a
+//! column with type `REAL` it will be stored as an `INTEGER`, not a `REAL`
+//! (unless the column is part of a
 //! [STRICT table](https://www.sqlite.org/stricttables.html)).
 //!
 //! If the `time` feature is enabled, implementations are
