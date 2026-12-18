@@ -21,6 +21,11 @@ impl Connection {
     ///
     /// Newly created connections currently have a default busy timeout of
     /// 5000ms, but this may be subject to change.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `timeout` does not fit in an `i32` number of milliseconds
+    /// (about 24.8 days).
     pub fn busy_timeout(&self, timeout: Duration) -> Result<()> {
         let ms: i32 = timeout
             .as_secs()
