@@ -82,7 +82,9 @@ fn test_dummy_module() -> rusqlite::Result<()> {
         }
 
         fn column(&self, ctx: &mut Context, _: c_int) -> Result<()> {
-            ctx.set_result(self.row_id)
+            ctx.set_result(self.row_id)?;
+            ctx.set_result_subtype(42);
+            Ok(())
         }
 
         fn rowid(&self) -> Result<i64> {
@@ -103,5 +105,23 @@ fn test_dummy_module() -> rusqlite::Result<()> {
 
     let dummy = s.query_row([], |row| row.get::<_, i32>(0))?;
     assert_eq!(1, dummy);
+
+    #[cfg(feature = "functions")]
+    {
+        use rusqlite::functions::FunctionFlags;
+
+        db.create_scalar_function(
+            c"read_subtype",
+            1,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_SUBTYPE,
+            |ctx| Ok(ctx.get_subtype(0)),
+        )?;
+        let subtypes = db.query_row(
+            "SELECT read_subtype(value), read_subtype(1) FROM dummy()",
+            [],
+            |row| Ok((row.get::<_, u32>(0)?, row.get::<_, u32>(1)?)),
+        )?;
+        assert_eq!(subtypes, (42, 0));
+    }
     Ok(())
 }

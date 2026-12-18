@@ -10,7 +10,7 @@
 //!
 //! (See [SQLite doc](http://sqlite.org/vtab.html))
 use std::borrow::Cow::{self, Borrowed, Owned};
-use std::ffi::{CStr, c_char, c_int, c_void};
+use std::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 use std::panic::{RefUnwindSafe, catch_unwind};
@@ -823,6 +823,14 @@ impl Context {
     #[inline]
     pub fn set_result<T: ToSql>(&mut self, value: T) -> Result<()> {
         value.into_sql(Assign::ctx((self.0, &[])))
+    }
+
+    /// Set the subtype of the current cell. Call this after [`set_result`](Self::set_result).
+    ///
+    /// SQLite currently preserves only the low eight bits of the subtype.
+    #[inline]
+    pub fn set_result_subtype(&mut self, subtype: c_uint) {
+        unsafe { ffi::sqlite3_result_subtype(self.0, subtype) }
     }
 
     /// Determine if column access is for UPDATE
