@@ -572,6 +572,24 @@ impl Connection {
     pub fn remove_function<N: Name>(&self, fn_name: N, n_arg: c_int) -> Result<()> {
         self.db.borrow_mut().remove_function(fn_name, n_arg)
     }
+
+    #[cfg(test)]
+    pub(crate) fn register_subtype_functions(&self) -> Result<()> {
+        self.create_scalar_function(c"get_subtype", 1, FunctionFlags::SQLITE_UTF8, |ctx| {
+            Ok(ctx.get_subtype(0) as i32)
+        })?;
+        self.create_scalar_function(
+            c"set_subtype",
+            2,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_RESULT_SUBTYPE,
+            |ctx| {
+                use std::ffi::c_uint;
+                let value = ctx.get_arg(0);
+                let sub_type = ctx.get::<c_uint>(1)?;
+                Ok((value, Some(sub_type)))
+            },
+        )
+    }
 }
 
 impl InnerConnection {
@@ -898,7 +916,7 @@ mod test {
 
     #[cfg(feature = "window")]
     use crate::functions::WindowAggregate;
-    use crate::functions::{Aggregate, Context, FunctionFlags, SqlFnArg, SubType};
+    use crate::functions::{Aggregate, Context, FunctionFlags};
     use crate::{Connection, Error, Result};
     use regex::Regex;
     use std::ffi::c_double;
@@ -1209,33 +1227,12 @@ mod test {
 
     #[test]
     fn test_sub_type() -> Result<()> {
-        fn test_getsubtype(ctx: &mut Context<'_>) -> Result<i32> {
-            Ok(ctx.get_subtype(0) as i32)
-        }
-        fn test_setsubtype(ctx: &mut Context<'_>) -> Result<(SqlFnArg, SubType)> {
-            use std::ffi::c_uint;
-            let value = ctx.get_arg(0);
-            let sub_type = ctx.get::<c_uint>(1)?;
-            Ok((value, Some(sub_type)))
-        }
         let db = Connection::open_in_memory()?;
-        db.create_scalar_function(
-            c"test_getsubtype",
-            1,
-            FunctionFlags::SQLITE_UTF8,
-            test_getsubtype,
-        )?;
-        db.create_scalar_function(
-            c"test_setsubtype",
-            2,
-            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_RESULT_SUBTYPE,
-            test_setsubtype,
-        )?;
-        let result: i32 = db.one_column("SELECT test_getsubtype('hello');", [])?;
+        db.register_subtype_functions()?;
+        let result: i32 = db.one_column("SELECT get_subtype('hello');", [])?;
         assert_eq!(0, result);
 
-        let result: i32 =
-            db.one_column("SELECT test_getsubtype(test_setsubtype('hello',123));", [])?;
+        let result: i32 = db.one_column("SELECT get_subtype(set_subtype('hello',123));", [])?;
         assert_eq!(123, result);
 
         Ok(())
