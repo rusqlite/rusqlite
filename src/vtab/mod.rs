@@ -344,16 +344,16 @@ pub trait CreateVTab: VTab {
 /// (See [SQLite doc](https://sqlite.org/vtab.html#xupdate))
 pub trait UpdateVTab: CreateVTab {
     /// Delete rowid or PK
-    fn delete(&mut self, arg: ValueRef<'_>) -> Result<()>;
+    fn delete(&self, arg: ValueRef<'_>) -> Result<()>;
     /// Insert: `args[0] == NULL: old rowid or PK, args[1]: new rowid or PK,
     /// args[2]: ...`
     ///
     /// Return the new rowid.
     // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
-    fn insert(&mut self, args: &Inserts<'_>) -> Result<i64>;
+    fn insert(&self, args: &Inserts<'_>) -> Result<i64>;
     /// Update: `args[0] != NULL: old rowid or PK, args[1]: new row id or PK,
     /// args[2]: ...`
-    fn update(&mut self, args: &Updates<'_>) -> Result<()>;
+    fn update(&self, args: &Updates<'_>) -> Result<()>;
 }
 
 /// Writable virtual table instance with transaction support trait.
@@ -361,19 +361,19 @@ pub trait UpdateVTab: CreateVTab {
 /// See [SQLite doc](https://sqlite.org/vtab.html#the_xbegin_method)
 pub trait TransactionVTab: UpdateVTab {
     /// Start a new transaction
-    fn begin(&mut self) -> Result<()> {
+    fn begin(&self) -> Result<()> {
         Ok(())
     }
     /// Begin two-phase commit
-    fn sync(&mut self) -> Result<()> {
+    fn sync(&self) -> Result<()> {
         Ok(())
     }
     /// Commit the current transaction
-    fn commit(&mut self) -> Result<()> {
+    fn commit(&self) -> Result<()> {
         Ok(())
     }
     /// Abandon the current transaction
-    fn rollback(&mut self) -> Result<()> {
+    fn rollback(&self) -> Result<()> {
         Ok(())
     }
 }
@@ -1768,11 +1768,11 @@ mod test {
         }
 
         impl UpdateVTab for SubTypeVTab {
-            fn delete(&mut self, _arg: crate::types::ValueRef<'_>) -> Result<()> {
+            fn delete(&self, _arg: crate::types::ValueRef<'_>) -> Result<()> {
                 Ok(())
             }
 
-            fn insert(&mut self, args: &Inserts<'_>) -> Result<i64> {
+            fn insert(&self, args: &Inserts<'_>) -> Result<i64> {
                 // args[0]: old rowid (NULL for new rows)
                 // args[1]: new rowid
                 // args[2]: first column value
@@ -1780,7 +1780,7 @@ mod test {
                 Ok(0)
             }
 
-            fn update(&mut self, _args: &Updates<'_>) -> Result<()> {
+            fn update(&self, _args: &Updates<'_>) -> Result<()> {
                 Ok(())
             }
         }
