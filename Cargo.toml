@@ -34,6 +34,7 @@ name = "rusqlite"
 members = ["libsqlite3-sys"]
 
 [features]
+rusqlite-macros = ["dep:rusqlite-macros", "dep:sqlite3-parser"]
 # if not SQLITE_OMIT_LOAD_EXTENSION
 load_extension = []
 # hot-backup interface
@@ -178,6 +179,7 @@ uuid = { version = "1.28", optional = true }
 smallvec = "1.6.1"
 # WIP comptime checks
 rusqlite-macros = { path = "rusqlite-macros", version = "0.4.4", optional = true }
+sqlite3-parser = { version = "0.17", optional = true, default-features = false, features = ["YYNOERRORRECOVERY"] }
 libsqlite3-sys = { path = "libsqlite3-sys", version = "0.41.0" }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
