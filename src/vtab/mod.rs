@@ -1685,11 +1685,10 @@ mod test {
     #[cfg(all(feature = "functions", not(miri)))]
     #[test]
     fn test_values_get_subtype() -> crate::Result<()> {
-        use std::ffi::{CStr, c_int, c_uint};
+        use std::ffi::{CStr, c_int};
         use std::sync::atomic::{AtomicU32, Ordering};
 
         use crate::ffi;
-        use crate::functions::{FunctionFlags, SqlFnArg, SubType};
         use crate::types::Value;
         use crate::vtab::{
             Context, CreateVTab, Filters, IndexConstraintOp, IndexInfo, Inserts, Module,
@@ -1699,12 +1698,6 @@ mod test {
 
         static FILTER_SUBTYPE: AtomicU32 = AtomicU32::new(0);
         static INSERT_SUBTYPE: AtomicU32 = AtomicU32::new(0);
-
-        fn set_subtype(ctx: &mut crate::functions::Context<'_>) -> Result<(SqlFnArg, SubType)> {
-            let value = ctx.get_arg(0);
-            let sub_type = ctx.get::<c_uint>(1)?;
-            Ok((value, Some(sub_type)))
-        }
 
         #[repr(C)]
         struct SubTypeVTab {
@@ -1764,7 +1757,7 @@ mod test {
         }
 
         impl CreateVTab for SubTypeVTab {
-            const KIND: VTabKind = VTabKind::Default;
+            const KIND: VTabKind = VTabKind::Eponymous;
         }
 
         impl UpdateVTab for SubTypeVTab {
@@ -1814,16 +1807,9 @@ mod test {
         }
 
         let db = Connection::open_in_memory()?;
-        db.create_scalar_function(
-            c"set_subtype",
-            2,
-            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_RESULT_SUBTYPE,
-            set_subtype,
-        )?;
+        db.register_subtype_functions()?;
         const MODULE: Module<SubTypeVTab> = Module::update_module();
-        db.create_module(c"subtype_vtab", &MODULE, None)?;
-
-        db.execute("CREATE VIRTUAL TABLE st USING subtype_vtab()", [])?;
+        db.create_module(c"st", &MODULE, None)?;
 
         FILTER_SUBTYPE.store(0, Ordering::SeqCst);
         INSERT_SUBTYPE.store(0, Ordering::SeqCst);
