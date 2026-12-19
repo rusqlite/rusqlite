@@ -140,7 +140,7 @@ pub struct RawValue {
 impl RawValue {
     #[inline]
     pub(crate) unsafe fn from_ptr<'a>(ptr: *mut ffi::sqlite3_value) -> &'a mut Self {
-        unsafe { &mut *(ptr as *mut Self) }
+        unsafe { &mut *(ptr.cast()) }
     }
     #[inline]
     fn as_mut_ptr(&mut self) -> *mut ffi::sqlite3_value {

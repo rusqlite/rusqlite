@@ -182,7 +182,7 @@ impl Assign<'_> {
                     Ok(())
                 },
                 Inner::Pragma(sql) => unsafe {
-                    let slice = std::slice::from_raw_parts(t as *const u8, len as _);
+                    let slice = std::slice::from_raw_parts(t.cast(), len as _);
                     sql.push_string_literal(str::from_utf8(slice)?);
                     Ok(())
                 },

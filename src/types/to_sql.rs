@@ -319,7 +319,7 @@ impl<T> ToSql for (Box<T>, &'static CStr) {
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe {
             a.assign_ptr(
-                Box::into_raw(self.0) as _,
+                Box::into_raw(self.0).cast(),
                 self.1,
                 Some(free_boxed_value::<T>),
             )
@@ -355,7 +355,7 @@ impl ToSql for CString {
     /// Pass a `CString` as UTF-8 slice to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe extern "C" fn free_cstring(p: *mut std::ffi::c_void) {
-            drop(unsafe { CString::from_raw(p as *mut _) });
+            drop(unsafe { CString::from_raw(p.cast()) });
         }
         #[cfg(feature = "modern_sqlite")]
         let flags: u8 = (ffi::SQLITE_UTF8 | ffi::SQLITE_UTF8_ZT) as _;
