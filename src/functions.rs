@@ -575,9 +575,12 @@ impl Connection {
 
     #[cfg(test)]
     pub(crate) fn register_subtype_functions(&self) -> Result<()> {
-        self.create_scalar_function(c"get_subtype", 1, FunctionFlags::SQLITE_UTF8, |ctx| {
-            Ok(ctx.get_subtype(0) as i32)
-        })?;
+        self.create_scalar_function(
+            c"get_subtype",
+            1,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_SUBTYPE,
+            |ctx| Ok(ctx.get_subtype(0)),
+        )?;
         self.create_scalar_function(
             c"set_subtype",
             2,
@@ -1229,10 +1232,10 @@ mod test {
     fn test_sub_type() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.register_subtype_functions()?;
-        let result: i32 = db.one_column("SELECT get_subtype('hello');", [])?;
+        let result: u32 = db.one_column("SELECT get_subtype('hello');", [])?;
         assert_eq!(0, result);
 
-        let result: i32 = db.one_column("SELECT get_subtype(set_subtype('hello',123));", [])?;
+        let result: u32 = db.one_column("SELECT get_subtype(set_subtype('hello',123));", [])?;
         assert_eq!(123, result);
 
         Ok(())

@@ -824,6 +824,13 @@ impl Context {
     pub fn set_result<T: ToSql>(&mut self, value: T) -> Result<()> {
         value.into_sql(Assign::ctx((self.0, &[])))
     }
+    /// Set current cell subtype
+    pub fn set_result_subtype(&mut self, sub_type: std::ffi::c_uint) -> Result<()> {
+        unsafe {
+            ffi::sqlite3_result_subtype(self.0, sub_type);
+        }
+        Ok(())
+    }
 
     /// Determine if column access is for UPDATE
     #[inline]
@@ -1689,14 +1696,12 @@ mod test {
         use std::sync::atomic::{AtomicU32, Ordering};
 
         use crate::ffi;
-        use crate::types::Value;
         use crate::vtab::{
             Context, CreateVTab, Filters, IndexConstraintOp, IndexInfo, Inserts, Module,
             UpdateVTab, Updates, VTab, VTabConnection, VTabCursor, VTabKind,
         };
         use crate::{Connection, Result};
 
-        static FILTER_SUBTYPE: AtomicU32 = AtomicU32::new(0);
         static INSERT_SUBTYPE: AtomicU32 = AtomicU32::new(0);
 
         #[repr(C)]
@@ -1707,6 +1712,7 @@ mod test {
         #[repr(C)]
         struct SubTypeVTabCursor {
             base: ffi::sqlite3_vtab_cursor,
+            sub_type: std::ffi::c_uint,
         }
 
         unsafe impl VTab for SubTypeVTab {
@@ -1752,6 +1758,7 @@ mod test {
             fn open(&self) -> Result<Self::Cursor<'_>> {
                 Ok(SubTypeVTabCursor {
                     base: ffi::sqlite3_vtab_cursor::default(),
+                    sub_type: 0,
                 })
             }
         }
@@ -1785,20 +1792,22 @@ mod test {
                 _idx_str: Option<&CStr>,
                 args: &mut Filters<'_>,
             ) -> Result<()> {
-                FILTER_SUBTYPE.store(args.get_subtype(0), Ordering::SeqCst);
+                self.sub_type = args.get_subtype(0);
                 Ok(())
             }
 
             fn next(&mut self) -> Result<()> {
+                self.sub_type = 0;
                 Ok(())
             }
 
             fn eof(&self) -> bool {
-                true
+                self.sub_type == 0
             }
 
             fn column(&self, ctx: &mut Context, _i: c_int) -> Result<()> {
-                ctx.set_result(Value::Null)
+                ctx.set_result(0)?;
+                ctx.set_result_subtype(self.sub_type)
             }
 
             fn rowid(&self) -> Result<i64> {
@@ -1811,16 +1820,14 @@ mod test {
         const MODULE: Module<SubTypeVTab> = Module::update_module();
         db.create_module(c"st", &MODULE, None)?;
 
-        FILTER_SUBTYPE.store(0, Ordering::SeqCst);
         INSERT_SUBTYPE.store(0, Ordering::SeqCst);
 
         // Test filter callback can read subtype from scalar function result.
-        let _: Result<String> = db.query_row(
-            "SELECT value FROM st WHERE value = set_subtype('a', 223)",
+        let sub_type: u32 = db.one_column(
+            "SELECT get_subtype(value) FROM st WHERE value = set_subtype('a', 223)",
             [],
-            |row| row.get(0),
-        );
-        assert_eq!(FILTER_SUBTYPE.load(Ordering::SeqCst), 223);
+        )?;
+        assert_eq!(sub_type, 223);
 
         // Test insert callback can read subtype from scalar function result.
         // Use a BLOB literal as input so the value remains a BLOB when inserted.
