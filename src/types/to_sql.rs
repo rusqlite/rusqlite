@@ -298,7 +298,7 @@ impl<T: ToSql> ToSql for Option<T> {
 }
 
 #[cfg(feature = "pointer")]
-impl<T> ToSql for (Rc<T>, &'static CStr) {
+impl<T: 'static> ToSql for (Rc<T>, &'static CStr) {
     fn to_sql(&self, _: Assign) -> Result<()> {
         Err(Error::PointerMustBePassedByValue)
     }
@@ -311,7 +311,7 @@ impl<T> ToSql for (Rc<T>, &'static CStr) {
     }
 }
 #[cfg(feature = "pointer")]
-impl<T> ToSql for (Box<T>, &'static CStr) {
+impl<T: 'static> ToSql for (Box<T>, &'static CStr) {
     fn to_sql(&self, _: Assign) -> Result<()> {
         Err(Error::PointerMustBePassedByValue)
     }
