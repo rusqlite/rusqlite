@@ -1101,7 +1101,7 @@ impl Connection {
     ///
     /// # Safety
     /// Caller must be certain that data associated to `name` is of type `T`.
-    pub unsafe fn get_clientdata<T, N: Name>(&self, name: N) -> Result<Option<&T>> {
+    pub unsafe fn get_clientdata<T: 'static, N: Name>(&self, name: N) -> Result<Option<&T>> {
         unsafe {
             self.db
                 .borrow()

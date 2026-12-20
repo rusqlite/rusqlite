@@ -340,13 +340,15 @@ impl InnerConnection {
         preset: F,
     ) -> Result<*mut T> {
         let name = name.as_cstr()?;
-        let ptr = data.map_or(ptr::null_mut(), |d| Box::into_raw(Box::new(d)));
+        let ptr = data.map_or(ptr::null_mut(), |d| {
+            Box::into_raw(Box::new(ClientData::new(d)))
+        });
         // we call `sqlite3_set_clientdata` (which frees previous data) after `preset` to make sure
         // that SQLite doesn't have a dangling pointer to the previous data.
         let res = self.decode_result(preset(self.db, ptr.cast()));
         if res.is_err() {
             if !ptr.is_null() {
-                unsafe { crate::util::free_boxed_value::<T>(ptr.cast()) };
+                unsafe { crate::util::free_boxed_value::<ClientData<T>>(ptr.cast()) };
             }
             res?;
         }
@@ -358,7 +360,7 @@ impl InnerConnection {
                 if ptr.is_null() {
                     None
                 } else {
-                    Some(crate::util::free_boxed_value::<T>)
+                    Some(crate::util::free_boxed_value::<ClientData<T>>)
                 },
             )
         });
@@ -367,11 +369,39 @@ impl InnerConnection {
             preset(self.db, ptr::null_mut());
             res?;
         }
-        Ok(ptr)
+        Ok(unsafe { ptr.as_mut() }
+            .map(|cd| ptr::from_mut(&mut cd.data))
+            .unwrap_or(ptr::null_mut::<T>()))
     }
-    pub unsafe fn get_clientdata<T, N: Name>(&self, name: N) -> Result<*mut T> {
+    pub unsafe fn get_clientdata<T: 'static, N: Name>(&self, name: N) -> Result<*mut T> {
         let name = name.as_cstr()?;
-        Ok(unsafe { ffi::sqlite3_get_clientdata(self.db, name.as_ptr()).cast::<T>() })
+        unsafe { ClientData::as_ptr(ffi::sqlite3_get_clientdata(self.db, name.as_ptr())) }
+    }
+}
+
+#[repr(C)]
+pub(crate) struct ClientData<T: 'static> {
+    type_id: std::any::TypeId,
+    data: T,
+}
+impl<T: 'static> ClientData<T> {
+    pub(crate) fn new(data: T) -> Self {
+        Self {
+            type_id: std::any::TypeId::of::<T>(),
+            data,
+        }
+    }
+    pub(crate) unsafe fn as_ptr(ptr: *mut c_void) -> Result<*mut T> {
+        if ptr.is_null() {
+            return Ok(ptr::null_mut());
+        }
+        let ptr = ptr.cast::<ClientData<T>>();
+        let client_data = unsafe { &mut *ptr };
+        if client_data.type_id != std::any::TypeId::of::<T>() {
+            Err(Error::PointerWrongType)
+        } else {
+            Ok(ptr::from_mut(&mut client_data.data))
+        }
     }
 }
 

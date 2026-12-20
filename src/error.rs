@@ -160,6 +160,11 @@ pub enum Error {
     /// Pointer passed to SQLite
     #[cfg(feature = "pointer")]
     PointerMustBePassedByValue,
+    /// An error returned when
+    /// [`Connection::get_clientdata`](crate::Connection::get_clientdata) attempts to
+    /// retrieve data of a different type than what had been stored using
+    /// [`Connection::set_clientdata`](crate::Connection::set_clientdata).
+    PointerWrongType,
 }
 
 impl PartialEq for Error {
@@ -218,6 +223,7 @@ impl PartialEq for Error {
             (Self::InvalidDatabaseIndex(i1), Self::InvalidDatabaseIndex(i2)) => i1 == i2,
             #[cfg(feature = "pointer")]
             (Self::PointerMustBePassedByValue, Self::PointerMustBePassedByValue) => true,
+            (Self::PointerWrongType, Self::PointerWrongType) => true,
             (..) => false,
         }
     }
@@ -354,6 +360,7 @@ impl fmt::Display for Error {
             Self::InvalidDatabaseIndex(i) => write!(f, "Invalid database index: {i}"),
             #[cfg(feature = "pointer")]
             Self::PointerMustBePassedByValue => write!(f, "Pointer must be passed by value"),
+            Self::PointerWrongType => write!(f, "get_clientdata called with wrong type"),
         }
     }
 }
@@ -406,6 +413,7 @@ impl error::Error for Error {
             Self::InvalidDatabaseIndex(_) => None,
             #[cfg(feature = "pointer")]
             Self::PointerMustBePassedByValue => None,
+            Self::PointerWrongType => None,
         }
     }
 }
