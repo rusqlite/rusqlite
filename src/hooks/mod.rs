@@ -812,6 +812,33 @@ mod test {
     }
 
     #[test]
+    fn test_rollback_hook_not_called_after_drop() -> Result<()> {
+        static DROPPED: AtomicBool = AtomicBool::new(false);
+        static CALLED_AFTER_DROP: AtomicBool = AtomicBool::new(false);
+
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                DROPPED.store(true, Ordering::Relaxed);
+            }
+        }
+
+        let mut db = Connection::open_in_memory()?;
+        let guard = Guard;
+        db.rollback_hook(Some(move || {
+            let _ = &guard;
+            if DROPPED.load(Ordering::Relaxed) {
+                CALLED_AFTER_DROP.store(true, Ordering::Relaxed);
+            }
+        }))?;
+        db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT);")?;
+        drop(db); // transaction still open
+        assert!(DROPPED.load(Ordering::Relaxed));
+        assert!(!CALLED_AFTER_DROP.load(Ordering::Relaxed));
+        Ok(())
+    }
+
+    #[test]
     fn test_update_hook() -> Result<()> {
         let mut db = Connection::open_in_memory()?;
 

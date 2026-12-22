@@ -112,6 +112,9 @@ impl InnerConnection {
             return Ok(());
         }
         unsafe {
+            // `sqlite3_close` frees the hook (client data) before rolling back any open transaction.
+            #[cfg(feature = "hooks")]
+            ffi::sqlite3_rollback_hook(self.db, None, ptr::null_mut());
             let r = ffi::sqlite3_close(self.db);
             // Need to use _raw because _guard has a reference out, and
             // decode_result takes &mut self.
