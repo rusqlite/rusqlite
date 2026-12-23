@@ -768,7 +768,7 @@ mod test {
 
     use super::{Action, Wal};
     use crate::{Connection, MAIN_DB, Result};
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
     #[test]
     fn test_commit_hook() -> Result<()> {
@@ -781,6 +781,21 @@ mod test {
         }))?;
         db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")?;
         assert!(CALLED.load(Ordering::Relaxed));
+        Ok(())
+    }
+
+    #[test]
+    fn test_commit_hook_captured_value() -> Result<()> {
+        static SEEN: AtomicU32 = AtomicU32::new(0);
+
+        let mut db = Connection::open_in_memory()?;
+        let captured = 42;
+        db.commit_hook(Some(move || {
+            SEEN.store(captured, Ordering::Relaxed);
+            false
+        }))?;
+        db.execute_batch("CREATE TABLE foo (t TEXT);")?;
+        assert_eq!(42, SEEN.load(Ordering::Relaxed));
         Ok(())
     }
 
