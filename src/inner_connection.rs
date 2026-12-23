@@ -343,9 +343,15 @@ impl InnerConnection {
         let ptr = data.map_or(ptr::null_mut(), |d| {
             Box::into_raw(Box::new(ClientData::new(d)))
         });
+        // callbacks expect a pointer to `T`, not to the `ClientData<T>` which wraps it.
+        let data_ptr = if ptr.is_null() {
+            ptr::null_mut()
+        } else {
+            unsafe { &raw mut (*ptr).data }
+        };
         // we call `sqlite3_set_clientdata` (which frees previous data) after `preset` to make sure
         // that SQLite doesn't have a dangling pointer to the previous data.
-        let res = self.decode_result(preset(self.db, ptr.cast()));
+        let res = self.decode_result(preset(self.db, data_ptr.cast()));
         if res.is_err() {
             if !ptr.is_null() {
                 unsafe { crate::util::free_boxed_value::<ClientData<T>>(ptr.cast()) };
@@ -369,9 +375,7 @@ impl InnerConnection {
             preset(self.db, ptr::null_mut());
             res?;
         }
-        Ok(unsafe { ptr.as_mut() }
-            .map(|cd| ptr::from_mut(&mut cd.data))
-            .unwrap_or(ptr::null_mut::<T>()))
+        Ok(data_ptr)
     }
     pub unsafe fn get_clientdata<T: 'static, N: Name>(&self, name: N) -> Result<*mut T> {
         let name = name.as_cstr()?;
