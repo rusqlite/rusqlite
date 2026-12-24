@@ -69,7 +69,6 @@ use crate::{Connection, Error, InnerConnection, Name, Result};
 unsafe fn report_error(ctx: *mut sqlite3_context, err: &Error) {
     unsafe {
         if let Error::SqliteFailure(ref err, ref s) = *err {
-            ffi::sqlite3_result_error_code(ctx, err.extended_code.into());
             if let Some(s) = s {
                 ffi::sqlite3_result_error(
                     ctx,
@@ -77,14 +76,16 @@ unsafe fn report_error(ctx: *mut sqlite3_context, err: &Error) {
                     s.len().try_into().unwrap(),
                 );
             }
+            // must come last: `sqlite3_result_error` resets the code to `SQLITE_ERROR`
+            ffi::sqlite3_result_error_code(ctx, err.extended_code.into());
         } else {
-            ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_CONSTRAINT_FUNCTION);
             let msg = err.to_string();
             ffi::sqlite3_result_error(
                 ctx,
                 msg.as_ptr().cast::<c_char>(),
                 msg.len().try_into().unwrap(),
             );
+            ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_CONSTRAINT_FUNCTION);
         }
     }
 }
@@ -1041,6 +1042,40 @@ mod test {
                 "SELECT COUNT(*) FROM foo WHERE regexp('l.s[aeiouy]', x) == 1",
                 [],
             )?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_error_code_and_message() -> Result<()> {
+        use crate::ffi;
+
+        fn assert_error(db: &Connection, sql: &str, code: std::ffi::c_int, message: &str) {
+            let e = db.one_column::<i64, _>(sql, []).unwrap_err();
+            let Error::SqliteFailure(err, Some(msg)) = e else {
+                panic!("unexpected error: {e:?}");
+            };
+            assert_eq!(err, ffi::Error::new(code));
+            assert_eq!(msg, message);
+        }
+
+        let db = Connection::open_in_memory()?;
+        db.create_scalar_function(c"busy", 0, FunctionFlags::SQLITE_UTF8, |_| {
+            Err::<i64, _>(Error::SqliteFailure(
+                ffi::Error::new(ffi::SQLITE_BUSY_SNAPSHOT),
+                Some("try again".to_owned()),
+            ))
+        })?;
+        db.create_scalar_function(c"other", 0, FunctionFlags::SQLITE_UTF8, |_| {
+            Err::<i64, _>(Error::InvalidQuery)
+        })?;
+
+        assert_error(&db, "SELECT busy()", ffi::SQLITE_BUSY_SNAPSHOT, "try again");
+        assert_error(
+            &db,
+            "SELECT other()",
+            ffi::SQLITE_CONSTRAINT_FUNCTION,
+            &Error::InvalidQuery.to_string(),
         );
         Ok(())
     }

@@ -1598,7 +1598,6 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
                         ffi::sqlite3_result_error_nomem(ctx);
                     }
                     code => {
-                        ffi::sqlite3_result_error_code(ctx, code);
                         if let Some(s) = s {
                             ffi::sqlite3_result_error(
                                 ctx,
@@ -1606,6 +1605,8 @@ unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int
                                 s.len().try_into().unwrap(),
                             );
                         }
+                        // must come last: `sqlite3_result_error` resets the code to `SQLITE_ERROR`
+                        ffi::sqlite3_result_error_code(ctx, code);
                     }
                 }
                 err.extended_code.into()
