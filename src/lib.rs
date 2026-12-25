@@ -727,7 +727,9 @@ impl Connection {
         let mut stmt = self.prepare(sql)?;
         let mut rows = stmt.query(params)?;
 
-        rows.get_expected_row().map_err(E::from).and_then(f)
+        let row = rows.get_expected_row().map_err(E::from).and_then(f)?;
+        rows.finish()?;
+        Ok(row)
     }
 
     /// Prepare a SQL statement for execution.
@@ -2355,6 +2357,47 @@ mod test {
         let row_id =
             db.one_column::<i64, _>("INSERT INTO foo DEFAULT VALUES RETURNING ROWID", [])?;
         assert_eq!(row_id, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn test_returning_commit_error() -> Result<()> {
+        // A deferred constraint is checked when the implicit transaction is committed,
+        // which is after the first row has been returned.
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE parent(id INTEGER PRIMARY KEY);
+             CREATE TABLE child(
+                 id INTEGER PRIMARY KEY,
+                 pid INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED
+             );",
+        )?;
+        fn check<T: std::fmt::Debug>(r: Result<T>) {
+            assert_eq!(
+                r.unwrap_err().sqlite_error_code(),
+                Some(ErrorCode::ConstraintViolation)
+            );
+        }
+        let sql = "INSERT INTO child(pid) VALUES (42) RETURNING id";
+        let id = |r: &Row<'_>| r.get::<_, i64>(0);
+        check(db.query_row(sql, [], id));
+        check(db.query_row_and_then(sql, [], id));
+        check(db.query_one(sql, [], id));
+        check(db.prepare(sql)?.query_row([], id));
+        check(db.prepare(sql)?.exists([]));
+        assert_eq!(
+            db.one_column::<i64, _>("SELECT count(*) FROM child", [])?,
+            0
+        );
+
+        // The statement and the connection are still usable.
+        db.execute("INSERT INTO parent(id) VALUES (42)", [])?;
+        db.query_row(sql, [], id)?;
+        assert_eq!(
+            db.one_column::<i64, _>("SELECT count(*) FROM child", [])?,
+            1
+        );
         Ok(())
     }
 

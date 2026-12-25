@@ -104,6 +104,15 @@ impl<'stmt> Rows<'stmt> {
             None => Err(Error::QueryReturnedNoRows),
         }
     }
+
+    /// Reset the statement before all the rows have been retrieved.
+    ///
+    /// Unlike `Drop`, returns the error: in autocommit mode, a statement which
+    /// writes (`INSERT ... RETURNING ...`) is committed here, and it may fail.
+    #[inline]
+    pub(crate) fn finish(mut self) -> Result<()> {
+        self.reset()
+    }
 }
 
 impl Drop for Rows<'_> {
