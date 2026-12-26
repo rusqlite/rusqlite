@@ -87,6 +87,8 @@ pub struct Module<T: VTab> {
     base: ffi::sqlite3_module,
     phantom: PhantomData<T>,
 }
+unsafe impl<T: VTab> Sync for Module<T> {}
+unsafe impl<T: VTab> Send for Module<T> {}
 
 union ModuleZeroHack {
     bytes: [u8; size_of::<ffi::sqlite3_module>()],
@@ -1049,6 +1051,15 @@ impl Connection {
     ) -> Result<()> {
         self.db.borrow_mut().create_module(module_name, module, aux)
     }
+    /// Register a virtual table implementation with a dynamic type
+    #[inline]
+    pub fn create_dyn_module<T: VTab<Aux = Module<T>>, M: Name>(
+        &self,
+        module_name: M,
+        module: Module<T>,
+    ) -> Result<()> {
+        self.db.borrow_mut().create_dyn_module(module_name, module)
+    }
 }
 
 impl InnerConnection {
@@ -1081,6 +1092,24 @@ impl InnerConnection {
                     None,
                 )
             },
+        };
+        self.decode_result(r)
+    }
+    fn create_dyn_module<T: VTab<Aux = Module<T>>, M: Name>(
+        &mut self,
+        module_name: M,
+        module: Module<T>,
+    ) -> Result<()> {
+        let c_name = module_name.as_cstr()?;
+        let boxed_aux: *mut T::Aux = Box::into_raw(Box::new(module));
+        let r = unsafe {
+            ffi::sqlite3_create_module_v2(
+                self.db(),
+                c_name.as_ptr(),
+                &((*boxed_aux).base),
+                boxed_aux.cast::<c_void>(),
+                Some(free_boxed_value::<T::Aux>),
+            )
         };
         self.decode_result(r)
     }
