@@ -202,12 +202,12 @@ impl InnerConnection {
             }
         }
 
-        let x_pre_update = hook.as_ref().map(|_| call_boxed_closure::<F> as _);
-        self.set_clientdata(c"sqlite3_preupdate_hook", hook, |db, bh| unsafe {
+        let x = hook.as_ref().map(|_| call_boxed_closure::<F> as _);
+        self.set_clientdata(c"sqlite3_preupdate_hook", x, hook, |db, x, bh| unsafe {
             if bh.is_null() {
-                ffi::sqlite3_preupdate_hook(db, None, bh);
+                ffi::sqlite3_preupdate_hook(db, None, bh.cast());
             } else {
-                ffi::sqlite3_preupdate_hook(db, x_pre_update, bh);
+                ffi::sqlite3_preupdate_hook(db, x, bh.cast());
             }
             ffi::SQLITE_OK
         })?;

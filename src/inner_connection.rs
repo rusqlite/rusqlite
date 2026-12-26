@@ -329,19 +329,16 @@ impl InnerConnection {
         crate::error::check(unsafe { ffi::sqlite3_file_control(self.db, cn, op, arg) })
     }
 
-    pub fn set_clientdata<
-        T: Send + 'static,
-        N: Name,
-        F: Fn(*mut ffi::sqlite3, *mut c_void) -> c_int,
-    >(
+    pub fn set_clientdata<T: Send + 'static, N: Name, X: Copy>(
         &mut self,
         name: N,
+        x: X,
         data: Option<T>,
-        preset: F,
+        set: fn(*mut ffi::sqlite3, X, *mut T) -> c_int,
     ) -> Result<*mut T> {
         let name = name.as_cstr()?;
         let ptr = data.map_or(ptr::null_mut(), |d| {
-            Box::into_raw(Box::new(ClientData::new(d)))
+            Box::into_raw(Box::new(ClientData::new(self.db, x, d, set)))
         });
         // callbacks expect a pointer to `T`, not to the `ClientData<T>` which wraps it.
         let data_ptr = if ptr.is_null() {
@@ -349,16 +346,7 @@ impl InnerConnection {
         } else {
             unsafe { &raw mut (*ptr).data }
         };
-        // we call `sqlite3_set_clientdata` (which frees previous data) after `preset` to make sure
-        // that SQLite doesn't have a dangling pointer to the previous data.
-        let res = self.decode_result(preset(self.db, data_ptr.cast()));
-        if res.is_err() {
-            if !ptr.is_null() {
-                unsafe { crate::util::free_boxed_value::<ClientData<T>>(ptr.cast()) };
-            }
-            res?;
-        }
-        let res = self.decode_result(unsafe {
+        self.decode_result(unsafe {
             ffi::sqlite3_set_clientdata(
                 self.db,
                 name.as_ptr(),
@@ -366,40 +354,58 @@ impl InnerConnection {
                 if ptr.is_null() {
                     None
                 } else {
-                    Some(crate::util::free_boxed_value::<ClientData<T>>)
+                    Some(crate::util::free_boxed_value::<ClientData<T, X>>)
                 },
             )
-        });
-        // if `sqlite3_set_clientdata` fails, reset:
+        })?;
+        let res = self.decode_result(set(self.db, x, data_ptr.cast()));
         if res.is_err() {
-            preset(self.db, ptr::null_mut());
+            unsafe {
+                ffi::sqlite3_set_clientdata(self.db, name.as_ptr(), ptr::null_mut(), None);
+            }
             res?;
         }
         Ok(data_ptr)
     }
     pub unsafe fn get_clientdata<T: 'static, N: Name>(&self, name: N) -> Result<*mut T> {
         let name = name.as_cstr()?;
-        unsafe { ClientData::as_ptr(ffi::sqlite3_get_clientdata(self.db, name.as_ptr())) }
+        unsafe { ClientData::<T, ()>::as_ptr(ffi::sqlite3_get_clientdata(self.db, name.as_ptr())) }
     }
 }
 
 #[repr(C)]
-pub(crate) struct ClientData<T: 'static> {
+pub(crate) struct ClientData<T: 'static, X: Copy> {
     type_id: std::any::TypeId,
+    db: *mut ffi::sqlite3,
+    x: X,
     data: T,
+    reset: fn(*mut ffi::sqlite3, X, *mut T) -> c_int,
 }
-impl<T: 'static> ClientData<T> {
-    pub(crate) fn new(data: T) -> Self {
+impl<T, X: Copy> Drop for ClientData<T, X> {
+    fn drop(&mut self) {
+        (self.reset)(self.db, self.x, ptr::null_mut());
+    }
+}
+impl<T: 'static, X: Copy> ClientData<T, X> {
+    pub(crate) fn new(
+        db: *mut ffi::sqlite3,
+        x: X,
+        data: T,
+        reset: fn(*mut ffi::sqlite3, X, *mut T) -> c_int,
+    ) -> Self {
         Self {
+            db,
             type_id: std::any::TypeId::of::<T>(),
+            x,
             data,
+            reset,
         }
     }
     pub(crate) unsafe fn as_ptr(ptr: *mut c_void) -> Result<*mut T> {
         if ptr.is_null() {
             return Ok(ptr::null_mut());
         }
-        let ptr = ptr.cast::<ClientData<T>>();
+        let ptr = ptr.cast::<ClientData<T, X>>();
         let client_data = unsafe { &mut *ptr };
         if client_data.type_id != std::any::TypeId::of::<T>() {
             Err(Error::PointerWrongType)

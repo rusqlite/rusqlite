@@ -77,11 +77,11 @@ impl Connection {
         }
         let x = callback.as_ref().map(|_| busy_handler_callback::<F> as _);
         let mut c = self.db.borrow_mut();
-        c.set_clientdata(c"sqlite3_busy_handler", callback, |db, bh| unsafe {
+        c.set_clientdata(c"sqlite3_busy_handler", x, callback, |db, x, bh| unsafe {
             if bh.is_null() {
-                ffi::sqlite3_busy_handler(db, None, bh)
+                ffi::sqlite3_busy_handler(db, None, bh.cast())
             } else {
-                ffi::sqlite3_busy_handler(db, x, bh)
+                ffi::sqlite3_busy_handler(db, x, bh.cast())
             }
         })?;
         Ok(())
@@ -91,14 +91,11 @@ impl Connection {
 impl InnerConnection {
     #[inline]
     fn busy_timeout(&mut self, timeout: c_int) -> Result<()> {
+        self.set_clientdata(c"sqlite3_busy_handler", (), None::<c_void>, |_, _, _| {
+            ffi::SQLITE_OK
+        })?;
         let r = unsafe { ffi::sqlite3_busy_timeout(self.db, timeout) };
-        let res = self.decode_result(r);
-        if res.is_ok() {
-            self.set_clientdata(c"sqlite3_busy_handler", None::<c_void>, |_, _| {
-                ffi::SQLITE_OK
-            })?;
-        }
-        res
+        self.decode_result(r)
     }
 }
 
