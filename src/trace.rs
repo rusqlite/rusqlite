@@ -199,14 +199,19 @@ impl Connection {
         }
         let mut c = self.db.borrow_mut();
         let x = trace_fn.as_ref().map(|_| trace_callback::<F> as _);
-        c.set_clientdata(c"sqlite3_trace_v2", trace_fn, |db, bh| unsafe {
-            if bh.is_null() {
-                ffi::sqlite3_trace_v2(db, mask.bits(), None, bh);
-            } else {
-                ffi::sqlite3_trace_v2(db, mask.bits(), x, bh);
-            }
-            ffi::SQLITE_OK
-        })?;
+        c.set_clientdata(
+            c"sqlite3_trace_v2",
+            (mask.bits(), x),
+            trace_fn,
+            |db, (m, x), bh| unsafe {
+                if bh.is_null() {
+                    ffi::sqlite3_trace_v2(db, m, None, bh.cast());
+                } else {
+                    ffi::sqlite3_trace_v2(db, m, x, bh.cast());
+                }
+                ffi::SQLITE_OK
+            },
+        )?;
         Ok(())
     }
 }
