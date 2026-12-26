@@ -220,7 +220,10 @@ impl Transaction<'_> {
             return Ok(());
         }
         match self.drop_behavior() {
-            DropBehavior::Commit => self.commit_().or_else(|_| self.rollback_()),
+            DropBehavior::Commit => self.commit_().inspect_err(|_| {
+                // The caller needs to know why the commit failed.
+                let _ = self.rollback_();
+            }),
             DropBehavior::Rollback => self.rollback_(),
             DropBehavior::Ignore => Ok(()),
             DropBehavior::Panic => panic!("Transaction dropped unexpectedly."),
@@ -344,9 +347,10 @@ impl Savepoint<'_> {
             return Ok(());
         }
         match self.drop_behavior() {
-            DropBehavior::Commit => self
-                .commit_()
-                .or_else(|_| self.rollback().and_then(|()| self.commit_())),
+            DropBehavior::Commit => self.commit_().inspect_err(|_| {
+                // The caller needs to know why the commit failed.
+                let _ = self.rollback().and_then(|()| self.commit_());
+            }),
             DropBehavior::Rollback => self.rollback().and_then(|()| self.commit_()),
             DropBehavior::Ignore => Ok(()),
             DropBehavior::Panic => panic!("Savepoint dropped unexpectedly."),
@@ -651,6 +655,56 @@ mod test {
             let tx = db.transaction()?;
             assert_eq!(6, tx.one_column::<i32, _>("SELECT SUM(x) FROM foo", [])?);
         }
+        Ok(())
+    }
+
+    fn deferred_foreign_key_handle() -> Result<Connection> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE parent (id INTEGER PRIMARY KEY);
+             CREATE TABLE child (id INTEGER REFERENCES parent DEFERRABLE INITIALLY DEFERRED);",
+        )?;
+        Ok(db)
+    }
+
+    #[test]
+    fn test_finish_reports_commit_error() -> Result<()> {
+        let mut db = deferred_foreign_key_handle()?;
+        let mut tx = db.transaction()?;
+        tx.set_drop_behavior(DropBehavior::Commit);
+        tx.execute_batch("INSERT INTO child VALUES (1)")?;
+        let e = tx.finish().unwrap_err();
+        assert_eq!(
+            Some(crate::ErrorCode::ConstraintViolation),
+            e.sqlite_error_code()
+        );
+        // still rolled back
+        assert!(db.is_autocommit());
+        assert_eq!(
+            0,
+            db.one_column::<i32, _>("SELECT COUNT(*) FROM child", [])?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_savepoint_finish_reports_commit_error() -> Result<()> {
+        let mut db = deferred_foreign_key_handle()?;
+        let mut sp = db.savepoint()?;
+        sp.set_drop_behavior(DropBehavior::Commit);
+        sp.execute_batch("INSERT INTO child VALUES (1)")?;
+        let e = sp.finish().unwrap_err();
+        assert_eq!(
+            Some(crate::ErrorCode::ConstraintViolation),
+            e.sqlite_error_code()
+        );
+        // still rolled back and released
+        assert!(db.is_autocommit());
+        assert_eq!(
+            0,
+            db.one_column::<i32, _>("SELECT COUNT(*) FROM child", [])?
+        );
         Ok(())
     }
 
