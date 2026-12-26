@@ -728,6 +728,24 @@ mod test {
     }
 
     #[test]
+    fn test_savepoint_keyword_name() -> Result<()> {
+        let mut db = checked_memory_handle()?;
+        // `SAVEPOINT savepoint` parses but `RELEASE savepoint` does not
+        for name in ["savepoint", "select", ""] {
+            db.savepoint_with_name(name)?.commit()?;
+            assert!(db.is_autocommit());
+            {
+                let mut sp = db.savepoint_with_name(name)?;
+                insert(1, &sp)?;
+                sp.rollback()?;
+            }
+            assert!(db.is_autocommit());
+        }
+        assert_eq!(0, db.one_column::<i32, _>("SELECT COUNT(*) FROM foo", [])?);
+        Ok(())
+    }
+
+    #[test]
     fn test_savepoint_release_error() -> Result<()> {
         let mut db = checked_memory_handle()?;
 

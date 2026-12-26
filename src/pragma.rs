@@ -76,7 +76,7 @@ impl Sql {
     }
 
     pub fn push_identifier(&mut self, s: &str) {
-        if is_identifier(s) {
+        if !s.is_empty() && is_identifier(s) && !is_keyword(s) {
             self.buf.push_str(s);
         } else {
             self.wrap_and_escape(s, '"');
@@ -377,6 +377,18 @@ mod test {
 
     #[test]
     #[cfg_attr(miri, ignore)]
+    fn pragma_with_keyword_schema() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("ATTACH DATABASE ':memory:' AS \"order\"")?;
+        db.pragma_update(Some("order"), "user_version", 1)?;
+        let user_version: i32 =
+            db.pragma_query_value(Some("order"), "user_version", |row| row.get(0))?;
+        assert_eq!(1, user_version);
+        Ok(())
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
     fn pragma() -> Result<()> {
         let db = Connection::open_in_memory()?;
         let mut columns = Vec::new();
@@ -447,6 +459,14 @@ mod test {
         let mut sql = Sql::new();
         sql.push_schema_name(r#"schema";--"#);
         assert_eq!(r#""schema"";--""#, sql.as_str());
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn quote_keyword_identifier() {
+        let mut sql = Sql::new();
+        sql.push_identifier("savepoint");
+        assert_eq!(r#""savepoint""#, sql.as_str());
     }
 
     #[test]
