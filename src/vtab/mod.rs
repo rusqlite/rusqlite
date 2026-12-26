@@ -20,7 +20,7 @@ use std::str::Utf8Error;
 
 use crate::ffi::{sqlite3_context, sqlite3_free, sqlite3_value};
 
-use crate::error::{check, error_from_sqlite_code, to_sqlite_error};
+use crate::error::{check, error_from_sqlite_code, result_error, to_sqlite_error};
 use crate::ffi;
 pub use crate::ffi::{sqlite3_vtab, sqlite3_vtab_cursor};
 use crate::types::{Assign, RawValue, ToSql, ValueRef};
@@ -1420,6 +1420,7 @@ where
                 (*cr).column(&mut ctxt, i)
             })
             .unwrap_or_else(|_| Err(Error::UnwindingPanic)),
+            ffi::SQLITE_ERROR,
         )
     }
 }
@@ -1579,48 +1580,6 @@ unsafe fn set_err_msg(vtab: *mut sqlite3_vtab, err_msg: &str) {
             sqlite3_free((*vtab).zErrMsg.cast::<c_void>());
         }
         (*vtab).zErrMsg = alloc(ptr::null_mut(), err_msg).unwrap_or_default();
-    }
-}
-
-/// To raise an error, the `column` method should use this method to set the
-/// error message and return the error code.
-#[cold]
-unsafe fn result_error<T>(ctx: *mut sqlite3_context, result: Result<T>) -> c_int {
-    unsafe {
-        match result {
-            Ok(_) => ffi::SQLITE_OK,
-            Err(Error::SqliteFailure(err, s)) => {
-                match err.extended_code.into() {
-                    ffi::SQLITE_TOOBIG => {
-                        ffi::sqlite3_result_error_toobig(ctx);
-                    }
-                    ffi::SQLITE_NOMEM => {
-                        ffi::sqlite3_result_error_nomem(ctx);
-                    }
-                    code => {
-                        ffi::sqlite3_result_error_code(ctx, code);
-                        if let Some(s) = s {
-                            ffi::sqlite3_result_error(
-                                ctx,
-                                s.as_ptr().cast::<c_char>(),
-                                s.len().try_into().unwrap(),
-                            );
-                        }
-                    }
-                }
-                err.extended_code.into()
-            }
-            Err(err) => {
-                ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_ERROR);
-                let msg = err.to_string();
-                ffi::sqlite3_result_error(
-                    ctx,
-                    msg.as_ptr().cast::<c_char>(),
-                    msg.len().try_into().unwrap(),
-                );
-                ffi::SQLITE_ERROR
-            }
-        }
     }
 }
 
