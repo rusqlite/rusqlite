@@ -33,7 +33,7 @@ impl Sql {
                 feature = "bundled-sqlcipher-vendored-openssl",
                 not(feature = "extra_check")
             ) => {
-                if !pragma_name.is_empty() && is_identifier(pragma_name) {
+                if !require_quotes(pragma_name) {
                     self.buf.push_str(pragma_name);
                     Ok(())
                 } else {
@@ -76,10 +76,10 @@ impl Sql {
     }
 
     pub fn push_identifier(&mut self, s: &str) {
-        if is_identifier(s) {
-            self.buf.push_str(s);
-        } else {
+        if require_quotes(s) {
             self.wrap_and_escape(s, '"');
+        } else {
+            self.buf.push_str(s);
         }
     }
 
@@ -286,31 +286,20 @@ impl Connection {
     }
 }
 
-fn is_identifier(s: &str) -> bool {
+fn require_quotes(s: &str) -> bool {
+    if s.is_empty() {
+        return true;
+    }
     let chars = s.char_indices();
     for (i, ch) in chars {
-        if i == 0 {
-            if !is_identifier_start(ch) {
-                return false;
-            }
-        } else if !is_identifier_continue(ch) {
-            return false;
+        if i == 0 && !ch.is_ascii_alphabetic() && ch != '_' {
+            return true;
+        }
+        if !ch.is_ascii_alphanumeric() && ch != '_' {
+            return true;
         }
     }
-    true
-}
-
-fn is_identifier_start(c: char) -> bool {
-    c.is_ascii_uppercase() || c == '_' || c.is_ascii_lowercase() || c > '\x7F'
-}
-
-fn is_identifier_continue(c: char) -> bool {
-    c == '$'
-        || c.is_ascii_digit()
-        || c.is_ascii_uppercase()
-        || c == '_'
-        || c.is_ascii_lowercase()
-        || c > '\x7F'
+    is_keyword(s)
 }
 
 fn is_keyword(s: &str) -> bool {
@@ -435,11 +424,15 @@ mod test {
     }
 
     #[test]
-    fn is_identifier() {
-        assert!(pragma::is_identifier("full"));
-        assert!(pragma::is_identifier("r2d2"));
-        assert!(!pragma::is_identifier("sp ce"));
-        assert!(!pragma::is_identifier("semi;colon"));
+    #[cfg_attr(miri, ignore)]
+    fn require_quotes() {
+        assert!(pragma::require_quotes(""));
+        assert!(pragma::require_quotes("full"));
+        assert!(!pragma::require_quotes("r2d2"));
+        assert!(!pragma::require_quotes("_r2_d2"));
+        assert!(pragma::require_quotes("2d2"));
+        assert!(pragma::require_quotes("sp ce"));
+        assert!(pragma::require_quotes("semi;colon"));
     }
 
     #[test]
