@@ -348,6 +348,7 @@ impl Statement<'_> {
     pub fn exists<P: Params>(&mut self, params: P) -> Result<bool> {
         let mut rows = self.query(params)?;
         let exists = rows.next()?.is_some();
+        rows.finish()?;
         Ok(exists)
     }
 
@@ -372,8 +373,9 @@ impl Statement<'_> {
         F: FnOnce(&Row<'_>) -> Result<T>,
     {
         let mut rows = self.query(params)?;
-
-        rows.get_expected_row().and_then(f)
+        let row = rows.get_expected_row().and_then(f)?;
+        rows.finish()?;
+        Ok(row)
     }
 
     /// Convenience method to execute a query that is expected to return exactly
