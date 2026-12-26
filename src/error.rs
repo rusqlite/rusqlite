@@ -577,3 +577,51 @@ pub unsafe fn set_errmsg(
         )
     }
 }
+
+/// To raise an error, use this method to set the
+/// error message and return the error code.
+#[cfg(any(feature = "functions", feature = "vtab"))]
+pub unsafe fn result_error<T>(
+    ctx: *mut ffi::sqlite3_context,
+    result: Result<T>,
+    default_code: c_int,
+) -> c_int {
+    unsafe {
+        match result {
+            Ok(_) => ffi::SQLITE_OK,
+            Err(Error::SqliteFailure(err, s)) => {
+                match err.extended_code.into() {
+                    ffi::SQLITE_TOOBIG => {
+                        ffi::sqlite3_result_error_toobig(ctx);
+                    }
+                    ffi::SQLITE_NOMEM => {
+                        ffi::sqlite3_result_error_nomem(ctx);
+                    }
+                    code => {
+                        if let Some(s) = s {
+                            // sqlite3_result_error() resets the error code to SQLITE_ERROR.
+                            ffi::sqlite3_result_error(
+                                ctx,
+                                s.as_ptr().cast::<c_char>(),
+                                s.len().try_into().unwrap(),
+                            );
+                        }
+                        ffi::sqlite3_result_error_code(ctx, code);
+                    }
+                }
+                err.extended_code.into()
+            }
+            Err(err) => {
+                let msg = err.to_string();
+                // sqlite3_result_error() resets the error code to SQLITE_ERROR.
+                ffi::sqlite3_result_error(
+                    ctx,
+                    msg.as_ptr().cast::<c_char>(),
+                    msg.len().try_into().unwrap(),
+                );
+                ffi::sqlite3_result_error_code(ctx, default_code);
+                default_code
+            }
+        }
+    }
+}

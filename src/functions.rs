@@ -53,7 +53,7 @@
 //! }
 //! ```
 use std::any::Any;
-use std::ffi::{c_char, c_int, c_uint, c_void};
+use std::ffi::{c_int, c_uint, c_void};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 use std::panic::{RefUnwindSafe, UnwindSafe, catch_unwind};
@@ -62,32 +62,10 @@ use std::sync::Arc;
 
 use crate::ffi::{self, sqlite3_context, sqlite3_value};
 
+use crate::error::result_error;
 use crate::types::{Assign, FromSql, ToSql, ValueRef, Values};
 use crate::util::{self, free_boxed_value};
 use crate::{Connection, Error, InnerConnection, Name, Result};
-
-unsafe fn report_error(ctx: *mut sqlite3_context, err: &Error) {
-    unsafe {
-        if let Error::SqliteFailure(ref err, ref s) = *err {
-            ffi::sqlite3_result_error_code(ctx, err.extended_code.into());
-            if let Some(s) = s {
-                ffi::sqlite3_result_error(
-                    ctx,
-                    s.as_ptr().cast::<c_char>(),
-                    s.len().try_into().unwrap(),
-                );
-            }
-        } else {
-            ffi::sqlite3_result_error_code(ctx, ffi::SQLITE_CONSTRAINT_FUNCTION);
-            let msg = err.to_string();
-            ffi::sqlite3_result_error(
-                ctx,
-                msg.as_ptr().cast::<c_char>(),
-                msg.len().try_into().unwrap(),
-            );
-        }
-    }
-}
 
 /// Context is a wrapper for the SQLite function
 /// evaluation context.
@@ -352,9 +330,11 @@ unsafe fn sql_result<T: SqlFnOutput>(
     r: Result<T>,
 ) {
     unsafe {
-        if let Err(err) = _sql_result(ctx, args, r) {
-            report_error(ctx, &err);
-        }
+        result_error(
+            ctx,
+            _sql_result(ctx, args, r),
+            ffi::SQLITE_CONSTRAINT_FUNCTION,
+        );
     }
 }
 
@@ -645,11 +625,8 @@ impl InnerConnection {
                         args: Values::from_raw_parts(argv, argc),
                     };
                     (*boxed_f)(&mut ctx)
-                });
-                let Ok(r) = r else {
-                    report_error(ctx, &Error::UnwindingPanic);
-                    return;
-                };
+                })
+                .unwrap_or_else(|_| Err(Error::UnwindingPanic));
                 sql_result(ctx, util::from_raw_parts(argv, argc), r);
             }
         }
@@ -792,15 +769,9 @@ unsafe extern "C" fn call_boxed_step<A, D, T>(
             }
 
             (*boxed_aggr).step(&mut ctx, &mut **pac)
-        });
-        let Ok(r) = r else {
-            report_error(ctx, &Error::UnwindingPanic);
-            return;
-        };
-        match r {
-            Ok(()) => {}
-            Err(err) => report_error(ctx, &err),
-        }
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic));
+        result_error(ctx, r, ffi::SQLITE_CONSTRAINT_FUNCTION);
     }
 }
 
@@ -831,15 +802,9 @@ unsafe extern "C" fn call_boxed_inverse<A, W, T>(
                 args: Values::from_raw_parts(argv, argc),
             };
             (*boxed_aggr).inverse(&mut ctx, &mut **pac)
-        });
-        let Ok(r) = r else {
-            report_error(ctx, &Error::UnwindingPanic);
-            return;
-        };
-        match r {
-            Ok(()) => {}
-            Err(err) => report_error(ctx, &err),
-        }
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic));
+        result_error(ctx, r, ffi::SQLITE_CONSTRAINT_FUNCTION);
     }
 }
 
@@ -875,11 +840,8 @@ where
                 args: Values::empty(),
             };
             (*boxed_aggr).finalize(&mut ctx, a)
-        });
-        let Ok(r) = r else {
-            report_error(ctx, &Error::UnwindingPanic);
-            return;
-        };
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic));
         sql_result(ctx, &[], r);
     }
 }
@@ -903,11 +865,8 @@ where
                 "Internal error - null aggregate pointer"
             );
             (*boxed_aggr).value(pac.map(|pac| &mut **pac))
-        });
-        let Ok(r) = r else {
-            report_error(ctx, &Error::UnwindingPanic);
-            return;
-        };
+        })
+        .unwrap_or_else(|_| Err(Error::UnwindingPanic));
         sql_result(ctx, &[], r);
     }
 }
