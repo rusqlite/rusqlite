@@ -1,11 +1,14 @@
-use smallvec::{SmallVec, smallvec};
-use std::ffi::{CStr, CString, NulError};
+use smallvec::SmallVec;
+use std::{
+    alloc::Global,
+    ffi::{CStr, CString, NulError},
+};
 
 /// Similar to `std::ffi::CString`, but avoids heap allocating if the string is
 /// small enough. Also guarantees it's input is UTF-8 -- used for cases where we
 /// need to pass a NUL-terminated string to SQLite, and we have a `&str`.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct SmallCString(SmallVec<[u8; 16]>);
+pub struct SmallCString(SmallVec<u8, 16, Global>);
 
 impl SmallCString {
     #[inline]
@@ -14,7 +17,7 @@ impl SmallCString {
             return Err(Self::fabricate_nul_error(s));
         }
         let mut buf = SmallVec::with_capacity(s.len() + 1);
-        buf.extend_from_slice(s.as_bytes());
+        buf.extend(s.as_bytes());
         buf.push(0);
         let res = Self(buf);
         res.debug_checks();
@@ -88,7 +91,7 @@ impl SmallCString {
 impl Default for SmallCString {
     #[inline]
     fn default() -> Self {
-        Self(smallvec![0])
+        Self(SmallVec::from([0u8]))
     }
 }
 
