@@ -163,4 +163,19 @@ mod test {
         );
         Ok(())
     }
+
+    #[test]
+    fn test_get_clientdata_of_handler() -> Result<()> {
+        fn on_busy(_: i32) -> bool {
+            true
+        }
+        let mut db = Connection::open_in_memory()?;
+        db.busy_handler(Some(on_busy as fn(i32) -> bool))?;
+        let handler = unsafe { db.get_clientdata::<fn(i32) -> bool, _>(c"sqlite3_busy_handler")? };
+        assert_eq!(
+            handler.map(|f| *f as usize),
+            Some(on_busy as fn(i32) -> bool as usize)
+        );
+        Ok(())
+    }
 }

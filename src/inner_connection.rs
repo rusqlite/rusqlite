@@ -377,8 +377,9 @@ impl InnerConnection {
 pub(crate) struct ClientData<T: 'static, X: Copy> {
     type_id: std::any::TypeId,
     db: *mut ffi::sqlite3,
-    x: X,
+    // before `x`: `get_clientdata` doesn't know `X`, so the offset of `data` can't depend on it
     data: T,
+    x: X,
     reset: fn(*mut ffi::sqlite3, X, *mut T) -> c_int,
 }
 impl<T, X: Copy> Drop for ClientData<T, X> {
