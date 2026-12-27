@@ -625,3 +625,18 @@ pub unsafe fn result_error<T>(
         }
     }
 }
+
+#[cfg(test)]
+#[track_caller]
+pub fn assert_fk_error(r: Result<()>) {
+    std::assert_matches!(
+        r,
+        Err(Error::SqliteFailure(
+            ffi::Error {
+                code: crate::ErrorCode::ConstraintViolation,
+                extended_code,
+            },
+            Some(msg),
+        )) if msg == "FOREIGN KEY constraint failed" && extended_code == ffi::SQLITE_CONSTRAINT_FOREIGNKEY.try_into().unwrap()
+    );
+}
