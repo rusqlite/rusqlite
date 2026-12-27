@@ -791,11 +791,11 @@ impl OrderBy<'_> {
 pub unsafe trait VTabCursor: Sized {
     /// Begin a search of a virtual table.
     /// (See [SQLite doc](https://sqlite.org/vtab.html#the_xfilter_method))
-    fn filter(
+    fn filter<'a>(
         &mut self,
         idx_num: c_int,
         idx_str: Option<&CStr>,
-        args: &mut Filters<'_>,
+        args: &'a mut Filters<'a>,
     ) -> Result<()>;
     /// Advance cursor to the next row of a result set initiated by
     /// [`filter`](VTabCursor::filter). (See [SQLite doc](https://sqlite.org/vtab.html#the_xnext_method))
