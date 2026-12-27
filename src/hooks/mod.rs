@@ -52,6 +52,11 @@ pub struct AuthContext<'c> {
     pub action: AuthAction<'c>,
 
     /// The database name, if applicable.
+    ///
+    /// For [`AuthAction::AlterTable`], use the action's `database_name` field
+    /// to identify the database. SQLite can pass the column name here for
+    /// `ALTER TABLE ... DROP COLUMN` and leave this field empty for other
+    /// forms of `ALTER TABLE`.
     pub database_name: Option<&'c str>,
 
     /// The inner-most trigger or view responsible for the access attempt.
