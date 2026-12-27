@@ -517,9 +517,9 @@ mod test {
     fn test_i128() -> Result<()> {
         use crate::Connection;
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (i128 BLOB, desc TEXT)")?;
+        db.execute_batch(c"CREATE TABLE foo (i128 BLOB, desc TEXT)")?;
         db.execute(
-            "
+            c"
             INSERT INTO foo(i128, desc) VALUES
                 (?1, 'zero'),
                 (?2, 'neg one'), (?3, 'neg two'),
@@ -528,7 +528,7 @@ mod test {
             [0i128, -1i128, -2i128, 1i128, 2i128, i128::MIN, i128::MAX],
         )?;
 
-        let mut stmt = db.prepare("SELECT i128, desc FROM foo ORDER BY i128 ASC")?;
+        let mut stmt = db.prepare(c"SELECT i128, desc FROM foo ORDER BY i128 ASC")?;
 
         let res = stmt
             .query_map([], |row| {
@@ -563,9 +563,9 @@ mod test {
         }
 
         let db = crate::Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (i128 BLOB, desc TEXT)")?;
+        db.execute_batch(c"CREATE TABLE foo (i128 BLOB, desc TEXT)")?;
         db.execute(
-            "INSERT INTO foo(i128, desc) VALUES
+            c"INSERT INTO foo(i128, desc) VALUES
                 (?1, 'neg one'), (?2, 'neg two'),
                 (?3, 'pos one'), (?4, 'pos two'),
                 (?5, 'min'), (?6, 'max')",
@@ -578,7 +578,7 @@ mod test {
                 nz!(i128::MAX),
             ],
         )?;
-        let mut stmt = db.prepare("SELECT i128, desc FROM foo ORDER BY i128 ASC")?;
+        let mut stmt = db.prepare(c"SELECT i128, desc FROM foo ORDER BY i128 ASC")?;
 
         let res = stmt
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -595,7 +595,7 @@ mod test {
                 (nz!(i128::MAX), "max".to_owned()),
             ]
         );
-        let err = db.query_row("SELECT ?1", [0i128], |row| row.get::<_, NonZeroI128>(0));
+        let err = db.query_row(c"SELECT ?1", [0i128], |row| row.get::<_, NonZeroI128>(0));
         assert_eq!(err, Err(crate::Error::IntegralValueOutOfRange(0, 0)));
         Ok(())
     }
@@ -609,16 +609,16 @@ mod test {
         use crate::{Connection, params};
 
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (id BLOB CHECK(length(id) = 16), label TEXT);")?;
+        db.execute_batch(c"CREATE TABLE foo (id BLOB CHECK(length(id) = 16), label TEXT);")?;
 
         let id = Uuid::new_v4();
 
         db.execute(
-            "INSERT INTO foo (id, label) VALUES (?1, ?2)",
+            c"INSERT INTO foo (id, label) VALUES (?1, ?2)",
             params![id, "target"],
         )?;
 
-        let mut stmt = db.prepare("SELECT id, label FROM foo WHERE id = ?1")?;
+        let mut stmt = db.prepare(c"SELECT id, label FROM foo WHERE id = ?1")?;
 
         let mut rows = stmt.query([id])?;
         let row = rows.next()?.unwrap();
@@ -672,13 +672,13 @@ mod test {
         for cs in [c"a", c"ab", c"Hello, world!", c"h\u{e9}llo"] {
             let expected = cs.to_str()?;
             // CString::to_sql
-            let s: String = db.query_row("SELECT ?1", [&cs.to_owned()], |r| r.get(0))?;
+            let s: String = db.query_row(c"SELECT ?1", [&cs.to_owned()], |r| r.get(0))?;
             assert_eq!(s, expected);
             // CString::into_sql
-            let s: String = db.query_row("SELECT ?1", (cs.to_owned(),), |r| r.get(0))?;
+            let s: String = db.query_row(c"SELECT ?1", (cs.to_owned(),), |r| r.get(0))?;
             assert_eq!(s, expected);
             // <&CStr>::to_sql
-            let s: String = db.query_row("SELECT ?1", [cs], |r| r.get(0))?;
+            let s: String = db.query_row(c"SELECT ?1", [cs], |r| r.get(0))?;
             assert_eq!(s, expected);
         }
         Ok(())

@@ -19,7 +19,7 @@ fn main() -> Result<()> {
     let conn = Connection::open_in_memory()?;
 
     let mut os = OwningStatement::try_new(MutBorrow::new(conn), |s| {
-        s.borrow_mut().prepare_cached("SELECT 1")
+        s.borrow_mut().prepare_cached(c"SELECT 1")
     })?;
 
     let mut rows = os.with_dependent_mut(|_conn, stmt| -> Result<Rows<'_>> { stmt.query([]) })?;

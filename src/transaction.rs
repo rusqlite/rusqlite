@@ -120,9 +120,9 @@ impl Transaction<'_> {
         behavior: TransactionBehavior,
     ) -> Result<Transaction<'_>> {
         let query = match behavior {
-            TransactionBehavior::Deferred => "BEGIN DEFERRED",
-            TransactionBehavior::Immediate => "BEGIN IMMEDIATE",
-            TransactionBehavior::Exclusive => "BEGIN EXCLUSIVE",
+            TransactionBehavior::Deferred => c"BEGIN DEFERRED",
+            TransactionBehavior::Immediate => c"BEGIN IMMEDIATE",
+            TransactionBehavior::Exclusive => c"BEGIN EXCLUSIVE",
         };
         conn.execute_batch(query).map(move |()| Transaction {
             conn,
@@ -191,7 +191,7 @@ impl Transaction<'_> {
 
     #[inline]
     fn commit_(&mut self) -> Result<()> {
-        self.conn.execute_batch("COMMIT")
+        self.conn.execute_batch(c"COMMIT")
     }
 
     /// A convenience method which consumes and rolls back a transaction.
@@ -202,7 +202,7 @@ impl Transaction<'_> {
 
     #[inline]
     fn rollback_(&mut self) -> Result<()> {
-        self.conn.execute_batch("ROLLBACK")
+        self.conn.execute_batch(c"ROLLBACK")
     }
 
     /// Consumes the transaction, committing or rolling back according to the
@@ -251,7 +251,7 @@ impl Savepoint<'_> {
     fn with_name_<T: Into<String>>(conn: &Connection, name: T) -> Result<Savepoint<'_>> {
         let name = name.into();
         let sql = cmd("SAVEPOINT", false, name.as_str())?;
-        conn.execute_batch(sql.as_str()).map(|()| Savepoint {
+        conn.execute_batch(sql).map(|()| Savepoint {
             conn,
             name,
             drop_behavior: DropBehavior::Rollback,
@@ -312,7 +312,7 @@ impl Savepoint<'_> {
     #[inline]
     fn commit_(&mut self) -> Result<()> {
         let sql = cmd("RELEASE", false, self.name.as_str())?;
-        self.conn.execute_batch(sql.as_str())?;
+        self.conn.execute_batch(sql)?;
         self.committed = true;
         Ok(())
     }
@@ -326,7 +326,7 @@ impl Savepoint<'_> {
     #[inline]
     pub fn rollback(&mut self) -> Result<()> {
         let sql = cmd("ROLLBACK", true, self.name.as_str())?;
-        self.conn.execute_batch(sql.as_str())
+        self.conn.execute_batch(sql)
     }
 
     /// Consumes the savepoint, committing or rolling back according to the
@@ -569,7 +569,7 @@ mod test {
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (x INTEGER)")?;
+        db.execute_batch(c"CREATE TABLE foo (x INTEGER)")?;
         Ok(db)
     }
 
@@ -578,17 +578,20 @@ mod test {
         let mut db = checked_memory_handle()?;
         {
             let tx = db.transaction()?;
-            tx.execute_batch("INSERT INTO foo VALUES(1)")?;
+            tx.execute_batch(c"INSERT INTO foo VALUES(1)")?;
             // default: rollback
         }
         {
             let mut tx = db.transaction()?;
-            tx.execute_batch("INSERT INTO foo VALUES(2)")?;
+            tx.execute_batch(c"INSERT INTO foo VALUES(2)")?;
             tx.set_drop_behavior(DropBehavior::Commit);
         }
         {
             let tx = db.transaction()?;
-            assert_eq!(2, tx.one_column::<i32, _>("SELECT SUM(x) FROM foo", [])?);
+            assert_eq!(
+                2,
+                tx.one_column::<i32, _, _>(c"SELECT SUM(x) FROM foo", [])?
+            );
         }
         Ok(())
     }
@@ -617,16 +620,19 @@ mod test {
         }
         {
             let tx = db.unchecked_transaction()?;
-            tx.execute_batch("INSERT INTO foo VALUES(1)")?;
+            tx.execute_batch(c"INSERT INTO foo VALUES(1)")?;
             // Ensure this doesn't interfere with ongoing transaction
             let r = tx.unchecked_transaction();
             assert_nested_tx_error(r);
 
-            tx.execute_batch("INSERT INTO foo VALUES(1)")?;
+            tx.execute_batch(c"INSERT INTO foo VALUES(1)")?;
             tx.commit()?;
         }
 
-        assert_eq!(2, db.one_column::<i32, _>("SELECT SUM(x) FROM foo", [])?);
+        assert_eq!(
+            2,
+            db.one_column::<i32, _, _>(c"SELECT SUM(x) FROM foo", [])?
+        );
         Ok(())
     }
 
@@ -637,21 +643,24 @@ mod test {
             let mut tx = db.transaction()?;
             {
                 let mut sp = tx.savepoint()?;
-                sp.execute_batch("INSERT INTO foo VALUES(1)")?;
+                sp.execute_batch(c"INSERT INTO foo VALUES(1)")?;
                 sp.rollback()?;
-                sp.execute_batch("INSERT INTO foo VALUES(2)")?;
+                sp.execute_batch(c"INSERT INTO foo VALUES(2)")?;
                 sp.commit()?;
             }
             tx.commit()?;
         }
         {
             let tx = db.transaction()?;
-            tx.execute_batch("INSERT INTO foo VALUES(4)")?;
+            tx.execute_batch(c"INSERT INTO foo VALUES(4)")?;
             tx.commit()?;
         }
         {
             let tx = db.transaction()?;
-            assert_eq!(6, tx.one_column::<i32, _>("SELECT SUM(x) FROM foo", [])?);
+            assert_eq!(
+                6,
+                tx.one_column::<i32, _, _>(c"SELECT SUM(x) FROM foo", [])?
+            );
         }
         Ok(())
     }
@@ -661,22 +670,22 @@ mod test {
         let mut db = checked_memory_handle()?;
         {
             let mut tx = db.transaction()?;
-            tx.execute_batch("INSERT INTO foo VALUES(1)")?;
+            tx.execute_batch(c"INSERT INTO foo VALUES(1)")?;
             assert_current_sum(1, &tx)?;
             tx.set_drop_behavior(DropBehavior::Commit);
             {
                 let mut sp1 = tx.savepoint()?;
-                sp1.execute_batch("INSERT INTO foo VALUES(2)")?;
+                sp1.execute_batch(c"INSERT INTO foo VALUES(2)")?;
                 assert_current_sum(3, &sp1)?;
                 // will roll back sp1
                 {
                     let mut sp2 = sp1.savepoint()?;
-                    sp2.execute_batch("INSERT INTO foo VALUES(4)")?;
+                    sp2.execute_batch(c"INSERT INTO foo VALUES(4)")?;
                     assert_current_sum(7, &sp2)?;
                     // will roll back sp2
                     {
                         let sp3 = sp2.savepoint()?;
-                        sp3.execute_batch("INSERT INTO foo VALUES(8)")?;
+                        sp3.execute_batch(c"INSERT INTO foo VALUES(8)")?;
                         assert_current_sum(15, &sp3)?;
                         sp3.commit()?;
                         // committed sp3, but will be erased by sp2 rollback
@@ -736,19 +745,19 @@ mod test {
 
         db.pragma_update(None, "foreign_keys", true)?;
         db.execute_batch(
-            "CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) \
+            c"CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) \
              DEFERRABLE INITIALLY DEFERRED);",
         )?;
         {
             let mut sp = db.savepoint()?;
-            sp.execute("INSERT INTO f VALUES (0)", [])?;
+            sp.execute(c"INSERT INTO f VALUES (0)", [])?;
             sp.set_drop_behavior(DropBehavior::Commit);
             assert_fk_error(sp.finish());
         }
         assert!(db.is_autocommit());
         {
             let mut tx = db.transaction()?;
-            tx.execute("INSERT INTO f VALUES (0)", [])?;
+            tx.execute(c"INSERT INTO f VALUES (0)", [])?;
             tx.set_drop_behavior(DropBehavior::Commit);
             assert_fk_error(tx.finish());
         }
@@ -799,11 +808,14 @@ mod test {
     }
 
     fn insert(x: i32, conn: &Connection) -> Result<usize> {
-        conn.execute("INSERT INTO foo VALUES(?1)", [x])
+        conn.execute(c"INSERT INTO foo VALUES(?1)", [x])
     }
 
     fn assert_current_sum(x: i32, conn: &Connection) -> Result<()> {
-        assert_eq!(x, conn.one_column::<i32, _>("SELECT SUM(x) FROM foo", [])?);
+        assert_eq!(
+            x,
+            conn.one_column::<i32, _, _>(c"SELECT SUM(x) FROM foo", [])?
+        );
         Ok(())
     }
 
@@ -814,13 +826,13 @@ mod test {
         let db = Connection::open_in_memory()?;
         assert_eq!(TransactionState::None, db.transaction_state(Some(MAIN_DB))?);
         assert_eq!(TransactionState::None, db.transaction_state(DEFAULT_NAME)?);
-        db.execute_batch("BEGIN")?;
+        db.execute_batch(c"BEGIN")?;
         assert_eq!(TransactionState::None, db.transaction_state(DEFAULT_NAME)?);
         let _: i32 = db.pragma_query_one(None, "user_version")?;
         assert_eq!(TransactionState::Read, db.transaction_state(DEFAULT_NAME)?);
         db.pragma_update(None, "user_version", 1)?;
         assert_eq!(TransactionState::Write, db.transaction_state(DEFAULT_NAME)?);
-        db.execute_batch("ROLLBACK")
+        db.execute_batch(c"ROLLBACK")
     }
 
     #[test]
@@ -828,15 +840,15 @@ mod test {
         use super::TransactionState;
         use crate::DEFAULT_NAME;
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE t(i UNIQUE);")?;
+        db.execute_batch(c"CREATE TABLE t(i UNIQUE);")?;
         assert!(db.is_autocommit());
-        let mut stmt = db.prepare("SELECT name FROM sqlite_master")?;
+        let mut stmt = db.prepare(c"SELECT name FROM sqlite_master")?;
         assert_eq!(TransactionState::None, db.transaction_state(DEFAULT_NAME)?);
         {
             let mut rows = stmt.query([])?;
             assert!(rows.next()?.is_some()); // start reading
             assert_eq!(TransactionState::Read, db.transaction_state(DEFAULT_NAME)?);
-            db.execute("INSERT INTO t VALUES (1)", [])?; // auto-commit
+            db.execute(c"INSERT INTO t VALUES (1)", [])?; // auto-commit
             assert_eq!(TransactionState::Read, db.transaction_state(DEFAULT_NAME)?);
             assert!(rows.next()?.is_some()); // still reading
             assert_eq!(TransactionState::Read, db.transaction_state(DEFAULT_NAME)?);

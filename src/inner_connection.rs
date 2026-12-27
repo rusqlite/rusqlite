@@ -168,12 +168,12 @@ impl InnerConnection {
     pub fn prepare<'a>(
         &mut self,
         conn: &'a Connection,
-        sql: &str,
+        sql: &[u8],
         flags: PrepFlags,
     ) -> Result<(Option<Statement<'a>>, usize)> {
         let mut c_stmt: *mut ffi::sqlite3_stmt = ptr::null_mut();
         let len = c_int::try_from(sql.len()).map_err(|e| err!(ffi::SQLITE_TOOBIG, "{}", e))?;
-        let c_sql = sql.as_bytes().as_ptr().cast::<c_char>();
+        let c_sql = sql.as_ptr().cast::<c_char>();
         let mut c_tail: *const c_char = ptr::null();
         let r = cfg_select! {
             feature = "unlock_notify" => {
@@ -217,6 +217,8 @@ impl InnerConnection {
         };
         // If there is an error, *ppStmt is set to NULL.
         if r != ffi::SQLITE_OK {
+            // IntoBytes generates nul-terminated string
+            let sql = sql.strip_suffix(&[0]).unwrap_or(sql);
             return Err(unsafe { error_with_offset(self.db, r, sql) });
         }
         // If the input text contains no SQL (if the input is an empty string or
@@ -225,7 +227,7 @@ impl InnerConnection {
             0
         } else {
             let n = (c_tail as isize) - (c_sql as isize);
-            if n <= 0 || n >= len as isize {
+            if n <= 0 || n >= len as isize || sql[n as usize] == 0 {
                 0
             } else {
                 n as usize

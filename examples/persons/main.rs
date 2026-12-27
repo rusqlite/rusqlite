@@ -24,7 +24,7 @@ fn main() -> Result<()> {
     let conn = Connection::open_in_memory()?;
 
     conn.execute(
-        "CREATE TABLE IF NOT EXISTS persons (
+        c"CREATE TABLE IF NOT EXISTS persons (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL
         )",
@@ -32,11 +32,11 @@ fn main() -> Result<()> {
     )?;
 
     conn.execute(
-        "INSERT INTO persons (name) VALUES (?1), (?2), (?3)",
+        c"INSERT INTO persons (name) VALUES (?1), (?2), (?3)",
         ["Steven", "John", "Alex"].map(|n| n.to_string()),
     )?;
 
-    let mut stmt = conn.prepare("SELECT id, name FROM persons")?;
+    let mut stmt = conn.prepare(c"SELECT id, name FROM persons")?;
     let rows = stmt.query_map([], |row| {
         Ok(Person {
             id: row.get(0)?,

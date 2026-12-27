@@ -12,7 +12,7 @@
 //!     let db = Connection::open_in_memory()?;
 //!     rusqlite::vtab::csvtab::load_module(&db)?;
 //!     // Assume my_csv.csv
-//!     let schema = "
+//!     let schema = c"
 //!         CREATE VIRTUAL TABLE my_csv_data
 //!         USING csv(filename = 'my_csv.csv')
 //!     ";
@@ -364,11 +364,11 @@ mod test {
         let db = Connection::open_in_memory()?;
         csvtab::load_module(&db)?;
         db.execute_batch(
-            "CREATE VIRTUAL TABLE vtab USING csv(filename = 'test.csv', header = yes)",
+            c"CREATE VIRTUAL TABLE vtab USING csv(filename = 'test.csv', header = yes)",
         )?;
 
         {
-            let mut s = db.prepare("SELECT rowid, * FROM vtab")?;
+            let mut s = db.prepare(c"SELECT rowid, * FROM vtab")?;
             {
                 let headers = s.column_names().collect::<Vec<_>>();
                 assert_eq!(vec!["rowid", "colA", "colB", "colC"], headers);
@@ -378,7 +378,7 @@ mod test {
             let sum = ids?.iter().sum::<i32>();
             assert_eq!(sum, 15);
         }
-        db.execute_batch("DROP TABLE vtab")
+        db.execute_batch(c"DROP TABLE vtab")
     }
 
     #[cfg_attr(
@@ -389,17 +389,17 @@ mod test {
     fn test_csv_cursor() -> Result<()> {
         let db = Connection::open_in_memory()?;
         csvtab::load_module(&db)?;
-        db.execute_batch("CREATE VIRTUAL TABLE vtab USING csv(filename='test.csv', header=yes)")?;
+        db.execute_batch(c"CREATE VIRTUAL TABLE vtab USING csv(filename='test.csv', header=yes)")?;
 
         {
             let mut s = db.prepare(
-                "SELECT v1.rowid, v1.* FROM vtab v1 NATURAL JOIN vtab v2 WHERE v1.rowid < v2.rowid",
+                c"SELECT v1.rowid, v1.* FROM vtab v1 NATURAL JOIN vtab v2 WHERE v1.rowid < v2.rowid",
             )?;
 
             let mut rows = s.query([])?;
             let row = rows.next()?.unwrap();
             assert_eq!(row.get_unwrap::<_, i32>(0), 2);
         }
-        db.execute_batch("DROP TABLE vtab")
+        db.execute_batch(c"DROP TABLE vtab")
     }
 }

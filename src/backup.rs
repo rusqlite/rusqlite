@@ -334,7 +334,7 @@ mod test {
     #[test]
     fn backup_to_path() -> Result<()> {
         let src = Connection::open_in_memory()?;
-        src.execute_batch("CREATE TABLE foo AS SELECT 42 AS x")?;
+        src.execute_batch(c"CREATE TABLE foo AS SELECT 42 AS x")?;
 
         let temp_dir = tempfile::tempdir()?;
         let path = temp_dir.path().join("test.db3");
@@ -354,7 +354,7 @@ mod test {
     #[test]
     fn test_backup() -> Result<()> {
         let src = Connection::open_in_memory()?;
-        let sql = "BEGIN;
+        let sql = c"BEGIN;
                    CREATE TABLE foo(x INTEGER);
                    INSERT INTO foo VALUES(42);
                    END;";
@@ -367,16 +367,16 @@ mod test {
             backup.step(-1)?;
         }
 
-        assert_eq!(42, dst.one_column::<i64, _>("SELECT x FROM foo", [])?);
+        assert_eq!(42, dst.one_column::<i64, _, _>(c"SELECT x FROM foo", [])?);
 
-        src.execute_batch("INSERT INTO foo VALUES(43)")?;
+        src.execute_batch(c"INSERT INTO foo VALUES(43)")?;
 
         {
             let backup = Backup::new(&src, &mut dst)?;
             backup.run_to_completion(5, Duration::from_millis(250), None)?;
         }
 
-        let the_answer: i64 = dst.one_column("SELECT SUM(x) FROM foo", [])?;
+        let the_answer: i64 = dst.one_column(c"SELECT SUM(x) FROM foo", [])?;
         assert_eq!(42 + 43, the_answer);
         Ok(())
     }
@@ -384,7 +384,7 @@ mod test {
     #[test]
     fn test_backup_temp() -> Result<()> {
         let src = Connection::open_in_memory()?;
-        let sql = "BEGIN;
+        let sql = c"BEGIN;
                    CREATE TEMPORARY TABLE foo(x INTEGER);
                    INSERT INTO foo VALUES(42);
                    END;";
@@ -397,16 +397,16 @@ mod test {
             backup.step(-1)?;
         }
 
-        assert_eq!(42, dst.one_column::<i64, _>("SELECT x FROM foo", [])?);
+        assert_eq!(42, dst.one_column::<i64, _, _>(c"SELECT x FROM foo", [])?);
 
-        src.execute_batch("INSERT INTO foo VALUES(43)")?;
+        src.execute_batch(c"INSERT INTO foo VALUES(43)")?;
 
         {
             let backup = Backup::new_with_names(&src, TEMP_DB, &mut dst, MAIN_DB)?;
             backup.run_to_completion(5, Duration::from_millis(250), None)?;
         }
 
-        let the_answer: i64 = dst.one_column("SELECT SUM(x) FROM foo", [])?;
+        let the_answer: i64 = dst.one_column(c"SELECT SUM(x) FROM foo", [])?;
         assert_eq!(42 + 43, the_answer);
         Ok(())
     }
@@ -414,7 +414,7 @@ mod test {
     #[test]
     fn test_backup_attached() -> Result<()> {
         let src = Connection::open_in_memory()?;
-        let sql = "ATTACH DATABASE ':memory:' AS my_attached;
+        let sql = c"ATTACH DATABASE ':memory:' AS my_attached;
                    BEGIN;
                    CREATE TABLE my_attached.foo(x INTEGER);
                    INSERT INTO my_attached.foo VALUES(42);
@@ -428,16 +428,16 @@ mod test {
             backup.step(-1)?;
         }
 
-        assert_eq!(42, dst.one_column::<i64, _>("SELECT x FROM foo", [])?);
+        assert_eq!(42, dst.one_column::<i64, _, _>(c"SELECT x FROM foo", [])?);
 
-        src.execute_batch("INSERT INTO foo VALUES(43)")?;
+        src.execute_batch(c"INSERT INTO foo VALUES(43)")?;
 
         {
             let backup = Backup::new_with_names(&src, c"my_attached", &mut dst, MAIN_DB)?;
             backup.run_to_completion(5, Duration::from_millis(250), None)?;
         }
 
-        let the_answer: i64 = dst.one_column("SELECT SUM(x) FROM foo", [])?;
+        let the_answer: i64 = dst.one_column(c"SELECT SUM(x) FROM foo", [])?;
         assert_eq!(42 + 43, the_answer);
         Ok(())
     }

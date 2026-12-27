@@ -274,7 +274,7 @@ mod test {
             )?;
         }
 
-        db.one_column::<u32, _>("PRAGMA user_version", [])?;
+        db.one_column::<u32, _, _>(c"PRAGMA user_version", [])?;
         drop(db);
 
         let mut db = Connection::open_in_memory()?;
@@ -285,7 +285,7 @@ mod test {
     #[cfg(feature = "blob")]
     pub fn null_sql() -> Result<()> {
         let mut db = Connection::open_in_memory()?;
-        let sql = "CREATE TABLE test (content BLOB);
+        let sql = c"CREATE TABLE test (content BLOB);
                    INSERT INTO test VALUES (ZEROBLOB(10));";
         db.execute_batch(sql)?;
         let rowid = db.last_insert_rowid();
@@ -337,7 +337,7 @@ mod test {
                 .unwrap();
             c.as_ref()
                 .unwrap()
-                .query_one("SELECT 1;", [], |r| r.get::<_, bool>(0))
+                .query_one(c"SELECT 1;", [], |r| r.get::<_, bool>(0))
                 .unwrap();
         });
     }

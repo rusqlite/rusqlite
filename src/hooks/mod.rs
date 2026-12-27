@@ -824,7 +824,7 @@ mod test {
                 false
             }))?;
         }
-        db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")?;
+        db.execute_batch(c"BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }
@@ -841,7 +841,7 @@ mod test {
                 false
             }))?;
         }
-        db.execute_batch("CREATE TABLE foo (t TEXT);")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT);")?;
         assert_eq!(42, SEEN.load(Ordering::Relaxed));
         Ok(())
     }
@@ -857,7 +857,7 @@ mod test {
         unsafe {
             db.commit_hook(Some(hook))?;
         }
-        db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")
+        db.execute_batch(c"BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")
             .unwrap_err();
         Ok(())
     }
@@ -872,7 +872,7 @@ mod test {
                 CALLED.store(true, Ordering::Relaxed);
             }))?;
         }
-        db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); ROLLBACK;")?;
+        db.execute_batch(c"BEGIN; CREATE TABLE foo (t TEXT); ROLLBACK;")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }
@@ -891,8 +891,8 @@ mod test {
                 CALLED.store(true, Ordering::Relaxed);
             }))?;
         }
-        db.execute_batch("CREATE TABLE foo (t TEXT)")?;
-        db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT)")?;
+        db.execute_batch(c"INSERT INTO foo VALUES ('lisa')")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }
@@ -911,7 +911,7 @@ mod test {
                 }),
             )?;
         }
-        db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")?;
+        db.execute_batch(c"BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }
@@ -927,7 +927,7 @@ mod test {
         unsafe {
             db.progress_handler(1, Some(handler))?;
         }
-        db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")
+        db.execute_batch(c"BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")
             .unwrap_err();
         Ok(())
     }
@@ -937,7 +937,7 @@ mod test {
         use super::{AuthAction, AuthContext, Authorization};
 
         let mut db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (public TEXT, private TEXT)")?;
+        db.execute_batch(c"CREATE TABLE foo (public TEXT, private TEXT)")?;
 
         let authorizer = move |ctx: AuthContext<'_>| match ctx.action {
             AuthAction::Read {
@@ -957,19 +957,19 @@ mod test {
             db.authorizer(Some(authorizer))?;
         }
         db.execute_batch(
-            "BEGIN TRANSACTION; INSERT INTO foo VALUES ('pub txt', 'priv txt'); COMMIT;",
+            c"BEGIN TRANSACTION; INSERT INTO foo VALUES ('pub txt', 'priv txt'); COMMIT;",
         )?;
-        db.query_row_and_then("SELECT * FROM foo", [], |row| -> Result<()> {
+        db.query_row_and_then(c"SELECT * FROM foo", [], |row| -> Result<()> {
             assert_eq!(row.get::<_, String>("public")?, "pub txt");
             assert!(row.get::<_, Option<String>>("private")?.is_none());
             Ok(())
         })?;
-        db.execute_batch("DROP TABLE foo").unwrap_err();
-        db.execute_batch("ATTACH ':mem'||'ory:' AS mem")
+        db.execute_batch(c"DROP TABLE foo").unwrap_err();
+        db.execute_batch(c"ATTACH ':mem'||'ory:' AS mem")
             .unwrap_err();
-        db.execute_batch("ATTACH ':memory:' AS mem")?;
-        db.execute_batch("DETACH 'me' || 'm'").unwrap_err();
-        db.execute_batch("DETACH 'mem'")?;
+        db.execute_batch(c"ATTACH ':memory:' AS mem")?;
+        db.execute_batch(c"DETACH 'me' || 'm'").unwrap_err();
+        db.execute_batch(c"DETACH 'mem'")?;
 
         unsafe {
             db.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)?;
@@ -1002,7 +1002,7 @@ mod test {
                 wal.checkpoint()
             }))?;
         }
-        db.execute_batch("CREATE TABLE x(c);")?;
+        db.execute_batch(c"CREATE TABLE x(c);")?;
         assert!(CALLED.load(Ordering::Relaxed));
 
         unsafe {
@@ -1014,7 +1014,7 @@ mod test {
                 Ok(())
             }))?;
         }
-        db.execute_batch("CREATE TABLE y(c);")?;
+        db.execute_batch(c"CREATE TABLE y(c);")?;
 
         unsafe { db.wal_hook(None::<fn(&mut Wal, std::ffi::c_int) -> Result<()>>) }
     }
@@ -1035,7 +1035,7 @@ mod test {
         let non_owning_conn = unsafe { Connection::from_handle(conn.handle()) }?;
         drop(non_owning_conn);
 
-        conn.execute_batch("CREATE TABLE test(value)")?;
+        conn.execute_batch(c"CREATE TABLE test(value)")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }

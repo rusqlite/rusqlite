@@ -29,7 +29,7 @@ use crate::{Connection, Error, InnerConnection, Name, Result, ffi};
 // let mod: Module = ...; // VTab builder
 // conn.create_module("module", mod);
 //
-// conn.execute("CREATE VIRTUAL TABLE foo USING module(...)");
+// conn.execute(c"CREATE VIRTUAL TABLE foo USING module(...)");
 // \-> Module::xcreate
 //  |-> let vtab: VTab = ...; // on the heap
 //  \-> conn.declare_vtab("CREATE TABLE foo (...)");
@@ -40,10 +40,10 @@ use crate::{Connection, Error, InnerConnection, Name, Result, ffi};
 //
 // conn.close();
 // \-> vtab.xdisconnect
-// conn.execute("DROP TABLE foo");
+// conn.execute(c"DROP TABLE foo");
 // \-> vtab.xDestroy
 //
-// let stmt = conn.prepare("SELECT ... FROM foo WHERE ...");
+// let stmt = conn.prepare(c"SELECT ... FROM foo WHERE ...");
 // \-> vtab.xbestindex
 // stmt.query().next();
 // \-> vtab.xopen
@@ -1792,7 +1792,7 @@ mod test {
 
         // Test filter callback can read subtype from scalar function result.
         let sub_type: u32 = db.one_column(
-            "SELECT get_subtype(value) FROM st WHERE value = set_subtype('a', 223)",
+            c"SELECT get_subtype(value) FROM st WHERE value = set_subtype('a', 223)",
             [],
         )?;
         assert_eq!(sub_type, 223);
@@ -1801,7 +1801,7 @@ mod test {
         // Use a BLOB literal as input so the value remains a BLOB when
         // inserted.
         db.execute(
-            "INSERT INTO st(rowid, value) VALUES (1, set_subtype(X'62', 225))",
+            c"INSERT INTO st(rowid, value) VALUES (1, set_subtype(X'62', 225))",
             [],
         )?;
         assert_eq!(INSERT_SUBTYPE.load(Ordering::SeqCst), 225);

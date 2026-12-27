@@ -45,7 +45,7 @@ impl InnerConnection {
     ///         })?;
     ///     }
     ///     let value: String = db.query_row(
-    ///         "WITH cte(bar) AS
+    ///         c"WITH cte(bar) AS
     ///        (VALUES ('v1'),('v2'),('v3'),('v4'),('v5'))
     ///         SELECT DISTINCT bar COLLATE foo FROM cte;",
     ///         [],
@@ -212,11 +212,11 @@ mod test {
 
     fn collate(db: Connection) -> Result<()> {
         db.execute_batch(
-            "CREATE TABLE foo (bar);
+            c"CREATE TABLE foo (bar);
              INSERT INTO foo (bar) VALUES ('Maße');
              INSERT INTO foo (bar) VALUES ('MASSE');",
         )?;
-        let mut stmt = db.prepare("SELECT DISTINCT bar COLLATE unicase FROM foo ORDER BY 1")?;
+        let mut stmt = db.prepare(c"SELECT DISTINCT bar COLLATE unicase FROM foo ORDER BY 1")?;
         let rows = stmt.query([])?;
         assert_eq!(rows.count()?, 1);
         Ok(())

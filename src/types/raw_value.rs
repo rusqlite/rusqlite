@@ -287,7 +287,7 @@ mod test {
                 Ok(true)
             },
         )?;
-        let result: bool = db.query_row("SELECT test(1, NULL, 'str')", [], |r| r.get(0))?;
+        let result: bool = db.query_row(c"SELECT test(1, NULL, 'str')", [], |r| r.get(0))?;
         assert!(result);
         Ok(())
     }

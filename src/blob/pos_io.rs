@@ -201,8 +201,8 @@ mod test {
     #[test]
     fn test_pos_io() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE test_table(content BLOB);")?;
-        db.execute("INSERT INTO test_table(content) VALUES (ZEROBLOB(10))", [])?;
+        db.execute_batch(c"CREATE TABLE test_table(content BLOB);")?;
+        db.execute(c"INSERT INTO test_table(content) VALUES (ZEROBLOB(10))", [])?;
 
         let rowid = db.last_insert_rowid();
         let mut blob = db.blob_open(MAIN_DB, c"test_table", c"content", rowid, false)?;

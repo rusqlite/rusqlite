@@ -94,7 +94,7 @@ mod test {
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (t TEXT, i INTEGER AS (strftime('%s', t)), b BLOB)")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT, i INTEGER AS (strftime('%s', t)), b BLOB)")?;
         Ok(db)
     }
 
@@ -102,21 +102,21 @@ mod test {
     fn test_date() -> Result<()> {
         let db = checked_memory_handle()?;
         let date = Date::constant(2016, 2, 23);
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [date])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [date])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("2016-02-23", s);
-        let t: Date = db.one_column("SELECT t FROM foo", [])?;
+        let t: Date = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(date, t);
 
-        db.execute("UPDATE foo set b = date(t)", [])?;
-        let t: Date = db.one_column("SELECT b FROM foo", [])?;
+        db.execute(c"UPDATE foo set b = date(t)", [])?;
+        let t: Date = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(date, t);
 
-        let r: Result<Date> = db.one_column("SELECT '2023-02-29'", []);
+        let r: Result<Date> = db.one_column(c"SELECT '2023-02-29'", []);
         assert!(r.is_err());
 
-        db.one_column::<Date, _>("SELECT CURRENT_DATE", [])?;
+        db.one_column::<Date, _, _>(c"SELECT CURRENT_DATE", [])?;
         Ok(())
     }
 
@@ -124,21 +124,21 @@ mod test {
     fn test_time() -> Result<()> {
         let db = checked_memory_handle()?;
         let time = Time::constant(23, 56, 4, 0);
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [time])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [time])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("23:56:04", s);
-        let v: Time = db.one_column("SELECT t FROM foo", [])?;
+        let v: Time = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(time, v);
 
-        db.execute("UPDATE foo set b = time(t)", [])?;
-        let v: Time = db.one_column("SELECT b FROM foo", [])?;
+        db.execute(c"UPDATE foo set b = time(t)", [])?;
+        let v: Time = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(time, v);
 
-        let r: Result<Time> = db.one_column("SELECT '25:22:45'", []);
+        let r: Result<Time> = db.one_column(c"SELECT '25:22:45'", []);
         assert!(r.is_err());
 
-        db.one_column::<Time, _>("SELECT CURRENT_TIME", [])?;
+        db.one_column::<Time, _, _>(c"SELECT CURRENT_TIME", [])?;
         Ok(())
     }
 
@@ -147,21 +147,21 @@ mod test {
         let db = checked_memory_handle()?;
         let dt = DateTime::constant(2016, 2, 23, 23, 56, 4, 0);
 
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [dt])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [dt])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("2016-02-23T23:56:04", s);
-        let v: DateTime = db.one_column("SELECT t FROM foo", [])?;
+        let v: DateTime = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(dt, v);
 
-        db.execute("UPDATE foo set b = datetime(t)", [])?;
-        let v: DateTime = db.one_column("SELECT b FROM foo", [])?;
+        db.execute(c"UPDATE foo set b = datetime(t)", [])?;
+        let v: DateTime = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(dt, v);
 
-        let r: Result<DateTime> = db.one_column("SELECT '2023-02-29T00:00:00'", []);
+        let r: Result<DateTime> = db.one_column(c"SELECT '2023-02-29T00:00:00'", []);
         assert!(r.is_err());
 
-        db.one_column::<DateTime, _>("SELECT CURRENT_TIMESTAMP", [])?;
+        db.one_column::<DateTime, _, _>(c"SELECT CURRENT_TIMESTAMP", [])?;
         Ok(())
     }
 
@@ -170,19 +170,19 @@ mod test {
         let db = checked_memory_handle()?;
         let ts: Timestamp = "2016-02-23 23:56:04Z".parse().unwrap();
 
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [ts])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [ts])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("2016-02-23T23:56:04Z", s);
-        let v: Timestamp = db.one_column("SELECT t FROM foo", [])?;
+        let v: Timestamp = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(ts, v);
-        let v: Timestamp = db.one_column("SELECT i FROM foo", [])?;
+        let v: Timestamp = db.one_column(c"SELECT i FROM foo", [])?;
         assert_eq!(ts, v);
 
-        let r: Result<Timestamp> = db.one_column("SELECT '2023-02-29T00:00:00Z'", []);
+        let r: Result<Timestamp> = db.one_column(c"SELECT '2023-02-29T00:00:00Z'", []);
         assert!(r.is_err());
 
-        db.one_column::<Timestamp, _>("SELECT CURRENT_TIMESTAMP || 'Z'", [])?;
+        db.one_column::<Timestamp, _, _>(c"SELECT CURRENT_TIMESTAMP || 'Z'", [])?;
         Ok(())
     }
 
@@ -217,7 +217,7 @@ mod test {
 
         for string in tests {
             let expected: Timestamp = string.parse().unwrap();
-            let result: Timestamp = db.one_column("SELECT ?1", [string])?;
+            let result: Timestamp = db.one_column(c"SELECT ?1", [string])?;
             assert_eq!(result, expected);
         }
         Ok(())

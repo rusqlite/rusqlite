@@ -15,7 +15,7 @@ self_cell!(
 
 fn main() -> Result<()> {
     let conn = Connection::open_in_memory()?;
-    let stmt = conn.prepare_cached("SELECT 1")?;
+    let stmt = conn.prepare_cached(c"SELECT 1")?;
     let mut or = OwningRows::try_new(MutBorrow::new(stmt), |s| s.borrow_mut().query([]))?;
     or.with_dependent_mut(|_stmt, rows| -> Result<()> {
         while let Some(row) = rows.next()? {
