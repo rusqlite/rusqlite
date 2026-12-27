@@ -157,10 +157,10 @@ pub enum AuthAction<'c> {
         column_name: &'c str,
     },
     Attach {
-        filename: &'c str,
+        filename: Option<&'c str>,
     },
     Detach {
-        database_name: &'c str,
+        database_name: Option<&'c str>,
     },
     AlterTable {
         database_name: &'c str,
@@ -267,8 +267,8 @@ impl<'c> AuthAction<'c> {
                 table_name,
                 column_name,
             },
-            (ffi::SQLITE_ATTACH, Some(filename), _) => Self::Attach { filename },
-            (ffi::SQLITE_DETACH, Some(database_name), _) => Self::Detach { database_name },
+            (ffi::SQLITE_ATTACH, filename, _) => Self::Attach { filename },
+            (ffi::SQLITE_DETACH, database_name, _) => Self::Detach { database_name },
             (ffi::SQLITE_ALTER_TABLE, Some(database_name), Some(table_name)) => Self::AlterTable {
                 database_name,
                 table_name,
@@ -898,6 +898,10 @@ mod test {
                 ..
             } => Authorization::Ignore,
             AuthAction::DropTable { .. } => Authorization::Deny,
+            AuthAction::Attach { filename: None } => Authorization::Deny,
+            AuthAction::Detach {
+                database_name: None,
+            } => Authorization::Deny,
             AuthAction::Pragma { .. } => panic!("shouldn't be called"),
             _ => Authorization::Allow,
         };
@@ -912,6 +916,11 @@ mod test {
             Ok(())
         })?;
         db.execute_batch("DROP TABLE foo").unwrap_err();
+        db.execute_batch("ATTACH ':mem'||'ory:' AS mem")
+            .unwrap_err();
+        db.execute_batch("ATTACH ':memory:' AS mem")?;
+        db.execute_batch("DETACH 'me' || 'm'").unwrap_err();
+        db.execute_batch("DETACH 'mem'")?;
 
         db.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)?;
         db.pragma_update(None, "user_version", 1)?; // Disallowed by first authorizer, but it's now removed.
