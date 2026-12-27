@@ -522,12 +522,12 @@ impl Connection {
                 .db
                 .borrow_mut()
                 .prepare(self, sql, PrepFlags::default())?;
-            if let Some(stmt) = stmt
-                && stmt.step()?
-            {
-                // Some PRAGMA may return rows
-                if false {
-                    return Err(Error::ExecuteReturnedResults);
+            if let Some(stmt) = stmt {
+                // Some PRAGMA may return rows, and incremental_vacuum frees one page per row
+                while stmt.step()? {
+                    if false {
+                        return Err(Error::ExecuteReturnedResults);
+                    }
                 }
             }
             if tail == 0 || tail >= sql.len() {
@@ -1615,6 +1615,40 @@ mod test {
         db.execute_batch("INVALID SQL").unwrap_err();
 
         db.execute_batch("PRAGMA locking_mode = EXCLUSIVE")?;
+        Ok(())
+    }
+
+    #[test]
+    fn test_execute_batch_incremental_vacuum() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "PRAGMA auto_vacuum = INCREMENTAL;
+             CREATE TABLE foo(x);
+             INSERT INTO foo VALUES(zeroblob(100000));
+             DELETE FROM foo;",
+        )?;
+        let free = || db.pragma_query_one::<i64>(None, "freelist_count");
+        let before = free()?;
+        assert!(before > 10);
+
+        db.pragma_update(None, "incremental_vacuum", 10)?;
+        assert_eq!(before - 10, free()?);
+
+        db.execute_batch("PRAGMA incremental_vacuum")?;
+        assert_eq!(0, free()?);
+        Ok(())
+    }
+
+    #[test]
+    fn test_execute_batch_returning_deferred_error() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE parent(id INTEGER PRIMARY KEY);
+             CREATE TABLE child(p REFERENCES parent DEFERRABLE INITIALLY DEFERRED);",
+        )?;
+        db.execute_batch("INSERT INTO child VALUES(1) RETURNING p")
+            .unwrap_err();
         Ok(())
     }
 
