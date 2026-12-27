@@ -220,7 +220,7 @@ impl Transaction<'_> {
             return Ok(());
         }
         match self.drop_behavior() {
-            DropBehavior::Commit => self.commit_().or_else(|_| self.rollback_()),
+            DropBehavior::Commit => self.commit_().inspect_err(|_| _ = self.rollback_()),
             DropBehavior::Rollback => self.rollback_(),
             DropBehavior::Ignore => Ok(()),
             DropBehavior::Panic => panic!("Transaction dropped unexpectedly."),
@@ -346,7 +346,7 @@ impl Savepoint<'_> {
         match self.drop_behavior() {
             DropBehavior::Commit => self
                 .commit_()
-                .or_else(|_| self.rollback().and_then(|()| self.commit_())),
+                .inspect_err(|_| _ = self.rollback().and_then(|()| self.commit_())),
             DropBehavior::Rollback => self.rollback().and_then(|()| self.commit_()),
             DropBehavior::Ignore => Ok(()),
             DropBehavior::Panic => panic!("Savepoint dropped unexpectedly."),
@@ -563,7 +563,7 @@ mod test {
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::DropBehavior;
-    use crate::{Connection, Error, Result};
+    use crate::{Connection, Error, Result, Transaction};
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
@@ -590,35 +590,35 @@ mod test {
         }
         Ok(())
     }
-    fn assert_nested_tx_error(e: Error) {
-        assert_matches!(
-            e,
-            Error::SqliteFailure(
-                crate::ffi::Error {
-                    code: crate::ErrorCode::Unknown,
-                    extended_code,
-                },
-                Some(msg),
-            ) if msg.contains("transaction") && extended_code == crate::ffi::SQLITE_ERROR.try_into().unwrap()
-        );
-    }
 
     #[test]
     fn test_unchecked_nesting() -> Result<()> {
+        fn assert_nested_tx_error(r: Result<Transaction>) {
+            assert_matches!(
+                r,
+                Err(Error::SqliteFailure(
+                    crate::ffi::Error {
+                        code: crate::ErrorCode::Unknown,
+                        extended_code,
+                    },
+                    Some(msg),
+                )) if msg.contains("transaction") && extended_code == crate::ffi::SQLITE_ERROR.try_into().unwrap()
+            );
+        }
         let db = checked_memory_handle()?;
 
         {
             let tx = db.unchecked_transaction()?;
-            let e = tx.unchecked_transaction().unwrap_err();
-            assert_nested_tx_error(e);
+            let r = tx.unchecked_transaction();
+            assert_nested_tx_error(r);
             // default: rollback
         }
         {
             let tx = db.unchecked_transaction()?;
             tx.execute_batch("INSERT INTO foo VALUES(1)")?;
             // Ensure this doesn't interfere with ongoing transaction
-            let e = tx.unchecked_transaction().unwrap_err();
-            assert_nested_tx_error(e);
+            let r = tx.unchecked_transaction();
+            assert_nested_tx_error(r);
 
             tx.execute_batch("INSERT INTO foo VALUES(1)")?;
             tx.commit()?;
@@ -728,7 +728,19 @@ mod test {
     }
 
     #[test]
-    fn test_savepoint_release_error() -> Result<()> {
+    fn test_release_error() -> Result<()> {
+        fn assert_tx_error(r: Result<()>) {
+            assert_matches!(
+                r,
+                Err(Error::SqliteFailure(
+                    crate::ffi::Error {
+                        code: crate::ErrorCode::ConstraintViolation,
+                        extended_code,
+                    },
+                    Some(msg),
+                )) if msg == "FOREIGN KEY constraint failed" && extended_code == crate::ffi::SQLITE_CONSTRAINT_FOREIGNKEY.try_into().unwrap()
+            );
+        }
         let mut db = checked_memory_handle()?;
 
         db.pragma_update(None, "foreign_keys", true)?;
@@ -737,6 +749,14 @@ mod test {
             let mut sp = db.savepoint()?;
             sp.execute("INSERT INTO f VALUES (0)", [])?;
             sp.set_drop_behavior(DropBehavior::Commit);
+            assert_tx_error(sp.finish());
+        }
+        assert!(db.is_autocommit());
+        {
+            let mut tx = db.transaction()?;
+            tx.execute("INSERT INTO f VALUES (0)", [])?;
+            tx.set_drop_behavior(DropBehavior::Commit);
+            assert_tx_error(tx.finish());
         }
         assert!(db.is_autocommit());
 
