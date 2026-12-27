@@ -59,6 +59,7 @@ pub use fallible_streaming_iterator;
 
 pub use libsqlite3_sys as ffi;
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::default::Default;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
@@ -516,24 +517,15 @@ impl Connection {
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
     pub fn execute_batch(&self, sql: &str) -> Result<()> {
-        let mut sql = sql;
-        while !sql.is_empty() {
-            let (stmt, tail) = self
-                .db
-                .borrow_mut()
-                .prepare(self, sql, PrepFlags::default())?;
-            if let Some(stmt) = stmt
-                && stmt.step()?
-            {
+        use fallible_iterator::FallibleIterator as _;
+        let mut batch = Batch::new(self, sql);
+        while let Some(stmt) = batch.next()? {
+            if stmt.step()? {
                 // Some PRAGMA may return rows
                 if false {
                     return Err(Error::ExecuteReturnedResults);
                 }
             }
-            if tail == 0 || tail >= sql.len() {
-                break;
-            }
-            sql = &sql[tail..];
         }
         Ok(())
     }
@@ -1177,14 +1169,24 @@ impl fmt::Debug for Connection {
 #[derive(Debug)]
 pub struct Batch<'conn, 'sql> {
     conn: &'conn Connection,
-    sql: &'sql str,
+    // With several statements, ends with a nul:
+    // otherwise SQLite copies all the remaining SQL for each of them
+    sql: Cow<'sql, str>,
     tail: usize,
 }
 
 impl<'conn, 'sql> Batch<'conn, 'sql> {
     /// Constructor
     pub fn new(conn: &'conn Connection, sql: &'sql str) -> Self {
-        Batch { conn, sql, tail: 0 }
+        Batch {
+            conn,
+            sql: if sql.trim_end_matches(';').contains(';') {
+                Cow::Owned(format!("{sql}\0"))
+            } else {
+                Cow::Borrowed(sql)
+            },
+            tail: 0,
+        }
     }
 }
 impl<'conn> fallible_iterator::FallibleIterator for Batch<'conn, '_> {
@@ -1615,6 +1617,31 @@ mod test {
         db.execute_batch("INVALID SQL").unwrap_err();
 
         db.execute_batch("PRAGMA locking_mode = EXCLUSIVE")?;
+        Ok(())
+    }
+
+    #[test]
+    fn test_execute_batch_error_sql() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        match db.execute_batch("SELECT 1; SELECT foo").unwrap_err() {
+            Error::SqlInputError { sql, offset, .. } => {
+                assert_eq!(" SELECT foo", sql);
+                assert_eq!(8, offset);
+            }
+            err => panic!("Unexpected error {err}"),
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(feature = "limits")]
+    fn test_execute_batch_longer_than_sql_limit() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE foo(x INTEGER)")?;
+        // Only each statement has to fit, not all the SQL
+        db.set_limit(limits::Limit::SQLITE_LIMIT_SQL_LENGTH, 100)?;
+        db.execute_batch(&"INSERT INTO foo VALUES(1);\n".repeat(50))?;
+        assert_eq!(50, db.one_column::<i64, _>("SELECT count(*) FROM foo", [])?);
         Ok(())
     }
 
