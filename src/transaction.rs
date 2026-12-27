@@ -711,7 +711,7 @@ mod test {
 
     #[test]
     fn test_savepoint_drop_behavior_releases() -> Result<()> {
-        let mut db = checked_memory_handle()?;
+        let mut db = Connection::open_in_memory()?;
 
         {
             let mut sp = db.savepoint()?;
@@ -729,19 +729,8 @@ mod test {
 
     #[test]
     fn test_release_error() -> Result<()> {
-        fn assert_tx_error(r: Result<()>) {
-            assert_matches!(
-                r,
-                Err(Error::SqliteFailure(
-                    crate::ffi::Error {
-                        code: crate::ErrorCode::ConstraintViolation,
-                        extended_code,
-                    },
-                    Some(msg),
-                )) if msg == "FOREIGN KEY constraint failed" && extended_code == crate::ffi::SQLITE_CONSTRAINT_FOREIGNKEY.try_into().unwrap()
-            );
-        }
-        let mut db = checked_memory_handle()?;
+        use crate::error::assert_fk_error;
+        let mut db = Connection::open_in_memory()?;
 
         db.pragma_update(None, "foreign_keys", true)?;
         db.execute_batch("CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) DEFERRABLE INITIALLY DEFERRED);")?;
@@ -749,14 +738,14 @@ mod test {
             let mut sp = db.savepoint()?;
             sp.execute("INSERT INTO f VALUES (0)", [])?;
             sp.set_drop_behavior(DropBehavior::Commit);
-            assert_tx_error(sp.finish());
+            assert_fk_error(sp.finish());
         }
         assert!(db.is_autocommit());
         {
             let mut tx = db.transaction()?;
             tx.execute("INSERT INTO f VALUES (0)", [])?;
             tx.set_drop_behavior(DropBehavior::Commit);
-            assert_tx_error(tx.finish());
+            assert_fk_error(tx.finish());
         }
         assert!(db.is_autocommit());
 

@@ -14,7 +14,7 @@ pub struct Rows<'stmt> {
 
 impl<'stmt> Rows<'stmt> {
     #[inline]
-    fn reset(&mut self) -> Result<()> {
+    pub(crate) fn reset(&mut self) -> Result<()> {
         if let Some(stmt) = self.stmt.take() {
             stmt.reset()
         } else {

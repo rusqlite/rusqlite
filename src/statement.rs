@@ -348,6 +348,7 @@ impl Statement<'_> {
     pub fn exists<P: Params>(&mut self, params: P) -> Result<bool> {
         let mut rows = self.query(params)?;
         let exists = rows.next()?.is_some();
+        rows.reset()?;
         Ok(exists)
     }
 
@@ -366,14 +367,16 @@ impl Statement<'_> {
     /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
-    pub fn query_row<T, P, F>(&mut self, params: P, f: F) -> Result<T>
+    pub fn query_row<T, E, P, F>(&mut self, params: P, f: F) -> Result<T, E>
     where
         P: Params,
-        F: FnOnce(&Row<'_>) -> Result<T>,
+        F: FnOnce(&Row<'_>) -> Result<T, E>,
+        E: From<Error>,
     {
         let mut rows = self.query(params)?;
-
-        rows.get_expected_row().and_then(f)
+        let row = rows.get_expected_row().map_err(E::from).and_then(f)?;
+        rows.reset()?;
+        Ok(row)
     }
 
     /// Convenience method to execute a query that is expected to return exactly
@@ -900,7 +903,7 @@ mod test {
         let mut stmt = db.prepare("SELECT COUNT(*) FROM test WHERE name = :name")?;
         assert_eq!(
             2i32,
-            stmt.query_row::<i32, _, _>(&[(":name", "one")], |r| r.get(0))?
+            stmt.query_row(&[(":name", "one")], |r| r.get::<_, i32>(0))?
         );
         Ok(())
     }
@@ -1325,6 +1328,18 @@ mod test {
             }
             err => panic!("Unexpected error {err}"),
         }
+        Ok(())
+    }
+
+    #[test]
+    fn deferred_error() -> Result<()> {
+        use crate::error::assert_fk_error;
+        let db = Connection::open_in_memory()?;
+        db.pragma_update(None, "foreign_keys", true)?;
+        db.execute_batch("CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) DEFERRABLE INITIALLY DEFERRED);")?;
+        let mut stmt = db.prepare("INSERT INTO f VALUES (0) RETURNING n")?;
+        assert_fk_error(stmt.exists([]).map(|_| ()));
+        assert_fk_error(stmt.query_row([], |_| Ok(())));
         Ok(())
     }
 }

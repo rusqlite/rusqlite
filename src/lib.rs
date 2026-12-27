@@ -725,9 +725,7 @@ impl Connection {
         E: From<Error>,
     {
         let mut stmt = self.prepare(sql)?;
-        let mut rows = stmt.query(params)?;
-
-        rows.get_expected_row().map_err(E::from).and_then(f)
+        stmt.query_row(params, f)
     }
 
     /// Prepare a SQL statement for execution.
