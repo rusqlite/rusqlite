@@ -523,10 +523,14 @@ impl Connection {
                 .borrow_mut()
                 .prepare(self, sql, PrepFlags::default())?;
             if let Some(stmt) = stmt {
-                // Some PRAGMA may return rows, and incremental_vacuum frees one page per row
                 while stmt.step()? {
+                    // Some PRAGMA may return rows
                     if false {
                         return Err(Error::ExecuteReturnedResults);
+                    }
+                    // Only a write may have work left: incremental_vacuum frees one page per row
+                    if stmt.readonly() {
+                        break;
                     }
                 }
             }
@@ -1650,6 +1654,13 @@ mod test {
         db.execute_batch("INSERT INTO child VALUES(1) RETURNING p")
             .unwrap_err();
         Ok(())
+    }
+
+    #[test]
+    fn test_execute_batch_select_first_row_only() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        // abs() overflows on the second row
+        db.execute_batch("WITH c(x) AS (VALUES(1), (-9223372036854775808)) SELECT abs(x) FROM c")
     }
 
     #[test]
