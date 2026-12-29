@@ -528,11 +528,13 @@ impl Connection {
                     if false {
                         return Err(Error::ExecuteReturnedResults);
                     }
-                    // Only a write may have work left: incremental_vacuum frees one page per row
-                    if stmt.readonly() {
+                    // incremental_vacuum frees one page per row, and its rows have no column
+                    if stmt.column_count() > 0 {
                         break;
                     }
                 }
+                // Report an error from the commit of a statement stopped at its first row
+                stmt.reset()?;
             }
             if tail == 0 || tail >= sql.len() {
                 break;
