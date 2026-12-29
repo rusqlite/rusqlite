@@ -529,6 +529,10 @@ impl Connection {
                 if false {
                     return Err(Error::ExecuteReturnedResults);
                 }
+                // incremental_vacuum frees one page per row, and its rows have no column
+                while stmt.column_count() == 0 && stmt.step()? {}
+                // Report an error from the commit of a statement stopped at its first row
+                stmt.reset()?;
             }
             if tail == 0 || tail >= sql.len() {
                 break;
@@ -1616,6 +1620,34 @@ mod test {
 
         db.execute_batch("PRAGMA locking_mode = EXCLUSIVE")?;
         Ok(())
+    }
+
+    #[test]
+    fn test_execute_batch_incremental_vacuum() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "PRAGMA auto_vacuum = INCREMENTAL;
+             CREATE TABLE foo(x);
+             INSERT INTO foo VALUES(zeroblob(100000));
+             DELETE FROM foo;",
+        )?;
+        let free = || db.pragma_query_one::<i64>(None, "freelist_count");
+        let before = free()?;
+        assert!(before > 10);
+
+        db.pragma_update(None, "incremental_vacuum", 10)?;
+        assert_eq!(before - 10, free()?);
+
+        db.execute_batch("PRAGMA incremental_vacuum")?;
+        assert_eq!(0, free()?);
+        Ok(())
+    }
+
+    #[test]
+    fn test_execute_batch_select_first_row_only() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        // abs() overflows on the second row
+        db.execute_batch("WITH c(x) AS (VALUES(1), (-9223372036854775808)) SELECT abs(x) FROM c")
     }
 
     #[test]
