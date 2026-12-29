@@ -30,17 +30,36 @@ pub struct Session<'conn> {
 
 impl Session<'_> {
     /// Create a new session object
+    ///
+    /// # Errors
+    ///
+    /// Will return `Err` if a preupdate hook is registered on `db`: sessions use it internally.
     #[inline]
     pub fn new(db: &Connection) -> Result<Session<'_>> {
         Session::new_with_name(db, MAIN_DB)
     }
 
     /// Create a new session object
+    ///
+    /// # Errors
+    ///
+    /// Will return `Err` if a preupdate hook is registered on `db`: sessions use it internally.
     #[inline]
     pub fn new_with_name<N: Name>(db: &Connection, name: N) -> Result<Session<'_>> {
         let name = name.as_cstr()?;
 
         let db = db.db.borrow_mut().db;
+
+        // `sqlite3session_create` expects the user data of the current preupdate hook, if any,
+        // to be another session.
+        #[cfg(feature = "preupdate_hook")]
+        if !unsafe { ffi::sqlite3_get_clientdata(db, c"sqlite3_preupdate_hook".as_ptr()) }.is_null()
+        {
+            return Err(err!(
+                ffi::SQLITE_MISUSE,
+                "session and preupdate hook cannot be used together"
+            ));
+        }
 
         let mut s: *mut ffi::sqlite3_session = ptr::null_mut();
         check(unsafe { ffi::sqlite3session_create(db, name.as_ptr(), &mut s) })?;
@@ -852,6 +871,22 @@ mod test {
         let mut output = Vec::new();
         session.changeset_strm(&mut output)?;
         Ok(output)
+    }
+
+    #[test]
+    #[cfg(feature = "preupdate_hook")]
+    fn session_with_preupdate_hook() -> Result<()> {
+        use crate::ffi::ErrorCode;
+        use crate::hooks::PreUpdateCase;
+
+        let mut db = Connection::open_in_memory()?;
+        db.preupdate_hook(Some(|_: Action, _: &str, _: &str, _: &PreUpdateCase| {}))?;
+        let err = Session::new(&db).err().unwrap();
+        assert_eq!(err.sqlite_error_code(), Some(ErrorCode::ApiMisuse));
+
+        db.preupdate_hook(None::<fn(Action, &str, &str, &PreUpdateCase)>)?;
+        assert!(Session::new(&db).is_ok());
+        Ok(())
     }
 
     #[test]
