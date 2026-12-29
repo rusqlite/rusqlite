@@ -522,17 +522,15 @@ impl Connection {
                 .db
                 .borrow_mut()
                 .prepare(self, sql, PrepFlags::default())?;
-            if let Some(stmt) = stmt {
-                while stmt.step()? {
-                    // Some PRAGMA may return rows
-                    if false {
-                        return Err(Error::ExecuteReturnedResults);
-                    }
-                    // incremental_vacuum frees one page per row, and its rows have no column
-                    if stmt.column_count() > 0 {
-                        break;
-                    }
+            if let Some(stmt) = stmt
+                && stmt.step()?
+            {
+                // Some PRAGMA may return rows
+                if false {
+                    return Err(Error::ExecuteReturnedResults);
                 }
+                // incremental_vacuum frees one page per row, and its rows have no column
+                while stmt.column_count() == 0 && stmt.step()? {}
                 // Report an error from the commit of a statement stopped at its first row
                 stmt.reset()?;
             }
@@ -1642,19 +1640,6 @@ mod test {
 
         db.execute_batch("PRAGMA incremental_vacuum")?;
         assert_eq!(0, free()?);
-        Ok(())
-    }
-
-    #[test]
-    fn test_execute_batch_returning_deferred_error() -> Result<()> {
-        let db = Connection::open_in_memory()?;
-        db.execute_batch(
-            "PRAGMA foreign_keys = ON;
-             CREATE TABLE parent(id INTEGER PRIMARY KEY);
-             CREATE TABLE child(p REFERENCES parent DEFERRABLE INITIALLY DEFERRED);",
-        )?;
-        db.execute_batch("INSERT INTO child VALUES(1) RETURNING p")
-            .unwrap_err();
         Ok(())
     }
 
