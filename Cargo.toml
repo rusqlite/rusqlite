@@ -4,7 +4,7 @@ name = "rusqlite"
 version = "0.44.0"
 authors = ["The rusqlite developers"]
 edition = "2024"
-rust-version = "1.89.0"
+rust-version = "1.100.0"
 description = "Ergonomic wrapper for SQLite"
 repository = "https://github.com/rusqlite/rusqlite"
 documentation = "https://docs.rs/rusqlite/"
@@ -175,7 +175,7 @@ fallible-iterator = "0.3"
 fallible-streaming-iterator = "0.1"
 # Uuid persistence
 uuid = { version = "1.28", optional = true }
-smallvec = "1.6.1"
+smallvec = "2.0.0"
 # WIP comptime checks
 rusqlite-macros = { path = "rusqlite-macros", version = "0.4.4", optional = true }
 libsqlite3-sys = { path = "libsqlite3-sys", version = "0.41.0" }
