@@ -118,7 +118,11 @@ impl Connection {
             ptr = unsafe { ffi::sqlite3_serialize(self.handle(), schema.as_ptr(), &raw mut sz, 0) };
             if ptr.is_null() {
                 return Err(unsafe {
-                    error_from_handle(self.handle(), ffi::sqlite3_errcode(self.handle()))
+                    let mut code = ffi::sqlite3_errcode(self.handle());
+                    if code == ffi::SQLITE_OK {
+                        code = ffi::SQLITE_ERROR;
+                    }
+                    error_from_handle(self.handle(), code)
                 });
             }
             Data::Owned(OwnedData {
