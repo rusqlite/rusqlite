@@ -70,6 +70,7 @@ impl ToSql for Timestamp {
 }
 
 /// RFC3339 ("YYYY-MM-DD HH:MM:SS.SSS[+-]HH:MM") or unix timestamp (in seconds) into `Timestamp`.
+/// Without an offset, UTC is assumed.
 impl FromSql for Timestamp {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         if value.data_type() == Type::Integer {
@@ -77,9 +78,10 @@ impl FromSql for Timestamp {
                 .as_i64()
                 .and_then(|i| Timestamp::from_second(i).map_err(FromSqlError::other));
         }
-        value
-            .as_str()?
-            .parse::<Timestamp>()
+        let s = value.as_str()?;
+        s.parse::<Timestamp>()
+            // no offset: UTC, like CURRENT_TIMESTAMP
+            .or_else(|err| format!("{s}Z").parse().map_err(|_| err))
             .map_err(FromSqlError::other)
     }
 }
@@ -215,6 +217,32 @@ mod test {
             let expected: Timestamp = string.parse().unwrap();
             let result: Timestamp = db.one_column("SELECT ?1", [string])?;
             assert_eq!(result, expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn test_timestamp_without_offset() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        let now: i64 = db.one_column("SELECT unixepoch()", [])?;
+        let ts: Timestamp = db.one_column("SELECT CURRENT_TIMESTAMP", [])?;
+        assert!((ts.as_second() - now).abs() <= 1);
+
+        let expected: Timestamp = "2013-10-07T08:23:19.123Z".parse().unwrap();
+        for s in ["2013-10-07 08:23:19.123", "2013-10-07T08:23:19.123"] {
+            assert_eq!(expected, db.one_column::<Timestamp, _>("SELECT ?1", [s])?);
+        }
+
+        // UTC must not be assumed when there is a time zone
+        for s in [
+            "2013-10-07T08:23:19[Europe/Berlin]",
+            "2013-10-07T08:23:19+99:00",
+            "2013-10-07",
+        ] {
+            assert!(
+                db.one_column::<Timestamp, _>("SELECT ?1", [s]).is_err(),
+                "{s}"
+            );
         }
         Ok(())
     }
