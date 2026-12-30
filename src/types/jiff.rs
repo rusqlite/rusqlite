@@ -118,6 +118,8 @@ mod test {
 
         let r: Result<Date> = db.one_column("SELECT '2023-02-29'", []);
         assert!(r.is_err());
+
+        db.one_column::<Date, _>("SELECT CURRENT_DATE", [])?;
         Ok(())
     }
 
@@ -138,6 +140,8 @@ mod test {
 
         let r: Result<Time> = db.one_column("SELECT '25:22:45'", []);
         assert!(r.is_err());
+
+        db.one_column::<Time, _>("SELECT CURRENT_TIME", [])?;
         Ok(())
     }
 
@@ -159,6 +163,8 @@ mod test {
 
         let r: Result<DateTime> = db.one_column("SELECT '2023-02-29T00:00:00'", []);
         assert!(r.is_err());
+
+        db.one_column::<DateTime, _>("SELECT CURRENT_TIMESTAMP", [])?;
         Ok(())
     }
 
@@ -179,6 +185,7 @@ mod test {
         let r: Result<Timestamp> = db.one_column("SELECT '2023-02-29T00:00:00Z'", []);
         assert!(r.is_err());
 
+        db.one_column::<Timestamp, _>("SELECT CURRENT_TIMESTAMP || 'Z'", [])?;
         Ok(())
     }
 
