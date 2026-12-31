@@ -347,7 +347,10 @@ impl FallibleStreamingIterator for ChangesetIter<'_> {
                 self.item = None;
                 Ok(())
             }
-            code => Err(error_from_sqlite_code(code, None)),
+            code => {
+                self.item = None;
+                Err(error_from_sqlite_code(code, None))
+            }
         }
     }
 
