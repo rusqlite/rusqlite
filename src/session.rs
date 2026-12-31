@@ -797,12 +797,12 @@ unsafe extern "C" fn x_input(p_in: *mut c_void, data: *mut c_void, len: *mut c_i
         let bytes: &mut [u8] = from_raw_parts_mut(data as *mut u8, *len);
         let input = p_in as *mut &mut dyn Read;
         match (*input).read(bytes) {
-            Ok(n) => {
+            Ok(n) if n <= bytes.len() => {
                 *len = n as i32; // TODO Validate: n = 0 may not mean the reader will always no longer be able to
                 // produce bytes.
                 ffi::SQLITE_OK
             }
-            Err(_) => ffi::SQLITE_IOERR_READ, // TODO check if err is a (ru)sqlite Error => propagate
+            _ => ffi::SQLITE_IOERR_READ, // TODO check if err is a (ru)sqlite Error => propagate
         }
     }
 }
