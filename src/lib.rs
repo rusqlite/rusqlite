@@ -1661,10 +1661,11 @@ mod test {
     }
 
     #[test]
-    fn test_prepare_nul_terminated_tail() -> Result<()> {
+    fn test_prepare_tail() -> Result<()> {
         let db = Connection::open_in_memory()?;
         let prepare = |sql| db.db.borrow_mut().prepare(&db, sql, PrepFlags::default());
         assert_eq!(0, prepare("SELECT 1\0")?.1);
+        assert_eq!(0, prepare("SELECT 1; \n")?.1);
         assert_eq!(9, prepare("SELECT 1;SELECT 2\0")?.1);
         Ok(())
     }

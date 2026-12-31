@@ -228,11 +228,14 @@ impl InnerConnection {
             0
         } else {
             let n = (c_tail as isize) - (c_sql as isize);
-            // SQLite stops at a nul: no statement after it
-            if n <= 0 || n >= len as isize || sql.as_bytes()[n as usize] == 0 {
+            if n <= 0 || n >= len as isize {
                 0
             } else {
-                n as usize
+                // Preparing a rest without a statement could fail after a successful COMMIT
+                match sql.as_bytes()[n as usize..].trim_ascii_start() {
+                    [] | [0, ..] => 0,
+                    _ => n as usize,
+                }
             }
         };
         Ok((
