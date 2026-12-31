@@ -939,7 +939,10 @@ impl<'a> fallible_streaming_iterator::FallibleStreamingIterator for InValues<'a>
                 self.item = None;
                 Ok(())
             }
-            _ => Err(error_from_sqlite_code(rc, None)),
+            _ => {
+                self.item = None;
+                Err(error_from_sqlite_code(rc, None))
+            }
         }
     }
 
