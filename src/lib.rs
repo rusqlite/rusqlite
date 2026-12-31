@@ -1185,7 +1185,7 @@ impl<'conn, 'sql> Batch<'conn, 'sql> {
         Batch {
             conn,
             sql: if sql.trim_end_matches(';').contains(';') {
-                Cow::Owned(format!("{sql}\0"))
+                Cow::Owned([sql, "\0"].concat())
             } else {
                 Cow::Borrowed(sql)
             },
@@ -1655,13 +1655,17 @@ mod test {
     #[test]
     fn test_execute_batch_error_sql() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        match db.execute_batch("SELECT 1; SELECT foo").unwrap_err() {
-            Error::SqlInputError { sql, offset, .. } => {
-                assert_eq!(" SELECT foo", sql);
-                assert_eq!(8, offset);
-            }
-            err => panic!("Unexpected error {err}"),
-        }
+        let err = db.execute_batch("SELECT 1; SELECT foo").unwrap_err();
+        assert!(matches!(err, Error::SqlInputError { sql, offset: 8, .. } if sql == " SELECT foo"));
+        Ok(())
+    }
+
+    #[test]
+    fn test_prepare_nul_terminated_tail() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        let prepare = |sql| db.db.borrow_mut().prepare(&db, sql, PrepFlags::default());
+        assert_eq!(0, prepare("SELECT 1\0")?.1);
+        assert_eq!(9, prepare("SELECT 1;SELECT 2\0")?.1);
         Ok(())
     }
 

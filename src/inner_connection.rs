@@ -228,7 +228,8 @@ impl InnerConnection {
             0
         } else {
             let n = (c_tail as isize) - (c_sql as isize);
-            if n <= 0 || n >= len as isize {
+            // SQLite stops at a nul: no statement after it
+            if n <= 0 || n >= len as isize || sql.as_bytes()[n as usize] == 0 {
                 0
             } else {
                 n as usize
