@@ -340,7 +340,7 @@ impl ToSql for (*mut std::ffi::c_void, &'static CStr) {
 impl ToSql for CString {
     fn to_sql(&self, a: Assign) -> Result<()> {
         #[cfg(feature = "modern_sqlite")]
-        let flags: u8 = (ffi::SQLITE_UTF8 | ffi::SQLITE_UTF8_ZT) as _;
+        let flags: u8 = ffi::SQLITE_UTF8_ZT as _;
         #[cfg(not(feature = "modern_sqlite"))]
         let flags: u8 = ffi::SQLITE_UTF8 as _;
         unsafe {
@@ -358,7 +358,7 @@ impl ToSql for CString {
             drop(unsafe { CString::from_raw(p as *mut _) });
         }
         #[cfg(feature = "modern_sqlite")]
-        let flags: u8 = (ffi::SQLITE_UTF8 | ffi::SQLITE_UTF8_ZT) as _;
+        let flags: u8 = ffi::SQLITE_UTF8_ZT as _;
         #[cfg(not(feature = "modern_sqlite"))]
         let flags: u8 = ffi::SQLITE_UTF8 as _;
         let bytes = self.count_bytes();
@@ -368,7 +368,7 @@ impl ToSql for CString {
 impl ToSql for &'static CStr {
     fn to_sql(&self, a: Assign) -> Result<()> {
         #[cfg(feature = "modern_sqlite")]
-        let flags: u8 = (ffi::SQLITE_UTF8 | ffi::SQLITE_UTF8_ZT) as _;
+        let flags: u8 = ffi::SQLITE_UTF8_ZT as _;
         #[cfg(not(feature = "modern_sqlite"))]
         let flags: u8 = ffi::SQLITE_UTF8 as _;
         unsafe {
@@ -648,5 +648,25 @@ mod test {
     fn static_cstr() -> Result<()> {
         let slice = c"Hello, world!";
         slice.into_sql(SINK)
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn cstr_round_trip() -> Result<()> {
+        let db = crate::Connection::open_in_memory()?;
+        // odd and even number of bytes
+        for cs in [c"a", c"ab", c"Hello, world!", c"h\u{e9}llo"] {
+            let expected = cs.to_str()?;
+            // CString::to_sql
+            let s: String = db.query_row("SELECT ?1", [&cs.to_owned()], |r| r.get(0))?;
+            assert_eq!(s, expected);
+            // CString::into_sql
+            let s: String = db.query_row("SELECT ?1", (cs.to_owned(),), |r| r.get(0))?;
+            assert_eq!(s, expected);
+            // <&CStr>::to_sql
+            let s: String = db.query_row("SELECT ?1", [cs], |r| r.get(0))?;
+            assert_eq!(s, expected);
+        }
+        Ok(())
     }
 }

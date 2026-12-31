@@ -92,7 +92,7 @@ fn main() {
             #[cfg(feature = "bundled-sqlcipher")]
             let dir = sqlcipher_src::source_dir().to_string_lossy().into_owned();
             #[cfg(not(feature = "bundled-sqlcipher"))]
-            let dir = format!("{}/sqlite3", env!("CARGO_MANIFEST_DIR"));
+            let dir = format!("{}/sqlite3", env::var("CARGO_MANIFEST_DIR").unwrap());
             bindings::write_to_out_dir(HeaderLocation::FromPath(dir), &out_path);
         }
         #[cfg(not(feature = "buildtime_bindgen"))]
@@ -173,7 +173,7 @@ mod build_bundled {
                 (dir.to_owned(), dir.join(sqlcipher_src::SOURCE_FILE))
             }
             _ => {
-                let dir = format!("{}/{lib_name}", env!("CARGO_MANIFEST_DIR"));
+                let dir = format!("{}/{lib_name}", env::var("CARGO_MANIFEST_DIR").unwrap());
                 let source = format!("{lib_name}/sqlite3.c");
                 (
                     std::path::PathBuf::from(dir),

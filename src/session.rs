@@ -337,7 +337,10 @@ impl FallibleStreamingIterator for ChangesetIter<'_> {
         let rc = unsafe { ffi::sqlite3changeset_next(self.it) };
         match rc {
             ffi::SQLITE_ROW => {
-                self.item = Some(ChangesetItem { it: self.it });
+                self.item = Some(ChangesetItem {
+                    it: self.it,
+                    conflict_type: ConflictType::UNKNOWN,
+                });
                 Ok(())
             }
             ffi::SQLITE_DONE => {
@@ -403,6 +406,7 @@ impl Drop for ChangesetIter<'_> {
 // TODO enum ? Delete, Insert, Update, ...
 pub struct ChangesetItem {
     it: *mut ffi::sqlite3_changeset_iter,
+    conflict_type: ConflictType,
 }
 
 impl ChangesetItem {
@@ -412,6 +416,11 @@ impl ChangesetItem {
     /// `SQLITE_CHANGESET_CONFLICT` conflict handler callback.
     #[inline]
     pub fn conflict(&self, col: usize) -> Result<ValueRef<'_>> {
+        if self.conflict_type != ConflictType::SQLITE_CHANGESET_DATA
+            && self.conflict_type != ConflictType::SQLITE_CHANGESET_CONFLICT
+        {
+            return Err(err!(ffi::SQLITE_MISUSE));
+        }
         unsafe {
             let mut p_value: *mut ffi::sqlite3_value = ptr::null_mut();
             check(ffi::sqlite3changeset_conflict(
@@ -433,6 +442,9 @@ impl ChangesetItem {
     /// handler callback.
     #[inline]
     pub fn fk_conflicts(&self) -> Result<i32> {
+        if self.conflict_type != ConflictType::SQLITE_CHANGESET_FOREIGN_KEY {
+            return Err(err!(ffi::SQLITE_MISUSE));
+        }
         unsafe {
             let mut p_out = 0;
             check(ffi::sqlite3changeset_fk_conflicts(self.it, &mut p_out))?;
@@ -477,6 +489,9 @@ impl ChangesetItem {
     /// Obtain the current operation
     #[inline]
     pub fn op(&self) -> Result<Operation<'_>> {
+        if self.conflict_type == ConflictType::SQLITE_CHANGESET_FOREIGN_KEY {
+            return Err(err!(ffi::SQLITE_MISUSE));
+        }
         let mut number_of_columns = 0;
         let mut code = 0;
         let mut indirect = 0;
@@ -503,6 +518,9 @@ impl ChangesetItem {
     /// Obtain the primary key definition of a table
     #[inline]
     pub fn pk(&self) -> Result<&[u8]> {
+        if self.conflict_type == ConflictType::SQLITE_CHANGESET_FOREIGN_KEY {
+            return Err(err!(ffi::SQLITE_MISUSE));
+        }
         let mut number_of_columns = 0;
         unsafe {
             let mut pks: *mut c_uchar = ptr::null_mut();
@@ -686,7 +704,7 @@ impl Connection {
 /// See [here](https://sqlite.org/session.html#SQLITE_CHANGESET_CONFLICT) for details.
 #[allow(missing_docs)]
 #[repr(i32)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Copy, Clone)]
 #[non_exhaustive]
 pub enum ConflictType {
     UNKNOWN = -1,
@@ -752,7 +770,10 @@ where
     C: Fn(ConflictType, &ChangesetItem) -> ConflictAction + Send + 'static,
 {
     let conflict_type = ConflictType::from(e_conflict);
-    let item = ChangesetItem { it: p };
+    let item = ChangesetItem {
+        it: p,
+        conflict_type,
+    };
     unsafe {
         if let Ok(action) = catch_unwind(|| {
             let tuple: *mut (Option<F>, C) = p_ctx.cast::<(Option<F>, C)>();

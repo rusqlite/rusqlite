@@ -1340,6 +1340,7 @@ mod test {
         let mut stmt = db.prepare("INSERT INTO f VALUES (0) RETURNING n")?;
         assert_fk_error(stmt.exists([]).map(|_| ()));
         assert_fk_error(stmt.query_row([], |_| Ok(())));
+        assert_fk_error(db.execute_batch("INSERT INTO f VALUES (0) RETURNING n"));
         Ok(())
     }
 }
