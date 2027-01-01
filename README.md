@@ -90,6 +90,9 @@ newer SQLite version; see details below.
 Rusqlite provides several features that are behind [Cargo
 features](https://doc.rust-lang.org/cargo/reference/manifest.html#the-features-section). They are:
 
+* [`cache`](https://docs.rs/rusqlite/~0/rusqlite/struct.Connection.html#method.prepare_cached)
+  enables the per-connection prepared statement cache used by `Connection::prepare_cached`.
+  It is enabled by default.
 * [`load_extension`](https://docs.rs/rusqlite/~0/rusqlite/struct.LoadExtensionGuard.html)
   allows loading dynamic library-based SQLite extensions.
 * `loadable_extension` to program [loadable extension](https://sqlite.org/loadext.html) in Rust.

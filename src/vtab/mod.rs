@@ -195,7 +195,12 @@ impl<T: VTab> Module<T> {
         module
     }
 
-    /// No `xRowid`
+    /// Omit the `xRowid` callback for a `WITHOUT ROWID` virtual table.
+    ///
+    /// The schema returned by [`VTab::connect`] and, when applicable,
+    /// [`CreateVTab::create`] must declare `WITHOUT ROWID`. This method only
+    /// clears the callback. It does not change the declared schema. With a
+    /// rowid table, SQLite may try to call the missing callback.
     #[must_use]
     pub const fn without_rowid(mut self) -> Self {
         self.base.xRowid = None;
