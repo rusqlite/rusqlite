@@ -1,5 +1,6 @@
-use crate::ffi;
 use std::ffi::CStr;
+
+use crate::ffi;
 
 /// Returns the SQLite version as an integer; e.g., `3016002` for version
 /// 3.16.2.

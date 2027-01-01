@@ -1,7 +1,8 @@
 //! [`ToSql`] and [`FromSql`] implementation for [`Url`].
+use url::Url;
+
 use crate::Result;
 use crate::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
-use url::Url;
 
 /// Serialize `Url` to text.
 impl ToSql for Url {
@@ -27,11 +28,11 @@ impl FromSql for Url {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use url::{ParseError, Url};
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, Error, Result, params};
-    use url::{ParseError, Url};
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
@@ -53,8 +54,8 @@ mod test {
 
         db.execute(
             "INSERT INTO urls (i, v) VALUES (0, ?1), (1, ?2), (2, ?3), (3, ?4)",
-            // also insert a non-hex encoded url (which might be present if it was
-            // inserted separately)
+            // also insert a non-hex encoded url (which might be present if it
+            // was inserted separately)
             params![url0, url1, url2, "illegal"],
         )?;
 

@@ -4,14 +4,12 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::panic::catch_unwind;
 
-use crate::ffi;
-
-use crate::{Connection, InnerConnection, Result};
+#[cfg(feature = "preupdate_hook")]
+pub use preupdate_hook::*;
 
 use crate::util::cstr_from_ptr;
 use crate::wal::CheckpointMode;
-#[cfg(feature = "preupdate_hook")]
-pub use preupdate_hook::*;
+use crate::{Connection, InnerConnection, Result, ffi};
 
 #[cfg(feature = "preupdate_hook")]
 mod preupdate_hook;
@@ -381,12 +379,15 @@ impl Connection {
         self.db.borrow_mut().update_hook(hook)
     }
 
-    /// Register a callback that is invoked each time data is committed to a database in wal mode.
+    /// Register a callback that is invoked each time data is committed to a
+    /// database in wal mode.
     ///
-    /// A single database handle may have at most a single write-ahead log callback registered at one time.
-    /// Calling `wal_hook` replaces any previously registered write-ahead log callback.
-    /// Note that the `sqlite3_wal_autocheckpoint()` interface and the `wal_autocheckpoint` pragma
-    /// both invoke `sqlite3_wal_hook()` and will overwrite any prior `sqlite3_wal_hook()` settings.
+    /// A single database handle may have at most a single write-ahead log
+    /// callback registered at one time. Calling `wal_hook` replaces any
+    /// previously registered write-ahead log callback. Note that the
+    /// `sqlite3_wal_autocheckpoint()` interface and the `wal_autocheckpoint`
+    /// pragma both invoke `sqlite3_wal_hook()` and will overwrite any prior
+    /// `sqlite3_wal_hook()` settings.
     pub fn wal_hook<F>(&mut self, hook: Option<F>) -> Result<()>
     where
         F: FnMut(&mut Wal, c_int) -> Result<()> + Send + 'static,
@@ -773,12 +774,13 @@ fn expect_optional_utf8<'a>(p_str: *const c_char, description: &'static str) -> 
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::{Action, Wal};
     use crate::{Connection, MAIN_DB, Result};
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
     #[test]
     fn test_commit_hook() -> Result<()> {

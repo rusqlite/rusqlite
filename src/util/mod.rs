@@ -8,10 +8,11 @@ pub(crate) mod sqlite3_str;
 pub(crate) use sqlite3_str::alloc;
 // Doesn't use any modern features or vtab stuff, but is only used by them.
 mod sqlite_string;
+use std::ffi::CStr;
+
 pub(crate) use sqlite_string::SqliteMallocString;
 
 use crate::Result;
-use std::ffi::CStr;
 
 pub(crate) fn cstr_from_ptr<'a>(s: *const std::ffi::c_char) -> Option<&'a CStr> {
     if s.is_null() {

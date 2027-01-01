@@ -1,10 +1,11 @@
-use crate::{Error, Result, Statement, ffi};
 use std::ffi::CStr;
+
+use crate::{Error, Result, Statement, ffi};
 
 mod sealed {
     use std::ffi::CStr;
-    /// This trait exists just to ensure that the only impls of `trait BindIndex`
-    /// that are allowed are ones in this crate.
+    /// This trait exists just to ensure that the only impls of `trait
+    /// BindIndex` that are allowed are ones in this crate.
     pub trait Sealed {}
     impl Sealed for usize {}
     impl Sealed for &str {}

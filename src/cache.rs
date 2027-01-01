@@ -1,11 +1,13 @@
 //! Prepared statements cache for faster execution.
 
-use crate::raw_statement::RawStatement;
-use crate::{Connection, PrepFlags, Result, Statement};
-use hashlink::LruCache;
 use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
+
+use hashlink::LruCache;
+
+use crate::raw_statement::RawStatement;
+use crate::{Connection, PrepFlags, Result, Statement};
 
 impl Connection {
     /// Prepare a SQL statement for execution, returning a previously prepared
@@ -127,7 +129,8 @@ impl StatementCache {
     }
 
     // Search the cache for a prepared-statement object that implements `sql`.
-    // If no such prepared-statement can be found, allocate and prepare a new one.
+    // If no such prepared-statement can be found, allocate and prepare a new
+    // one.
     //
     // # Errors
     //
@@ -141,7 +144,8 @@ impl StatementCache {
         let trimmed = sql.trim();
         let mut cache = self.0.borrow_mut();
         let stmt = match cache.remove_entry(trimmed) {
-            // The key removed with the statement is reused: no allocation on a hit.
+            // The key removed with the statement is reused: no allocation on a
+            // hit.
             Some((key, mut raw_stmt)) => {
                 raw_stmt.set_statement_cache_key(key);
                 Ok(Statement::new(conn, raw_stmt))
@@ -179,12 +183,12 @@ impl StatementCache {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use fallible_iterator::FallibleIterator as _;
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::StatementCache;
     use crate::{Connection, Result};
-    use fallible_iterator::FallibleIterator as _;
 
     impl StatementCache {
         fn clear(&self) {

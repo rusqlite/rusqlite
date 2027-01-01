@@ -30,7 +30,8 @@ macro_rules! cfg_select {
 
 #[cfg(all(feature = "loadable_extension", feature = "preupdate_hook"))]
 compile_error!(
-    "feature \"loadable_extension\" and feature \"preupdate_hook\" cannot be enabled at the same time"
+    "feature \"loadable_extension\" and feature \"preupdate_hook\" cannot be enabled at the same \
+     time"
 );
 
 /// Tells whether we're building for Windows. This is more suitable than a plain
@@ -85,8 +86,9 @@ fn main() {
         return;
     }
     if wasm32_unknown_unknown_target() && cfg!(feature = "bundled-wasm") {
-        // sqlite-wasm-rs compiles and links SQLite (or SQLCipher), the musl shim,
-        // and the default VFS, so libsqlite3-sys only emits its own bindings.
+        // sqlite-wasm-rs compiles and links SQLite (or SQLCipher), the musl
+        // shim, and the default VFS, so libsqlite3-sys only emits its own
+        // bindings.
         #[cfg(feature = "buildtime_bindgen")]
         {
             #[cfg(feature = "bundled-sqlcipher")]
@@ -165,7 +167,8 @@ mod build_bundled {
         // This is just a sanity check, the top level `main` should ensure this.
         assert!(
             !(cfg!(feature = "bundled-windows") && !cfg!(feature = "bundled") && !win_target()),
-            "This module should not be used: we're not on Windows and the bundled feature has not been enabled"
+            "This module should not be used: we're not on Windows and the bundled feature has not \
+             been enabled"
         );
         let (include_dir, source) = cfg_select! {
             feature = "bundled-sqlcipher" => {
@@ -195,9 +198,9 @@ mod build_bundled {
         println!("cargo:include={}", include_dir.display());
         println!("cargo:rerun-if-changed={}", source.display());
         println!("cargo:rerun-if-changed=sqlite3/wasm32-wasi-vfs.c");
-        // docs.rs builds every listed target on a Linux host with no C toolchain
-        // for it, and asks build scripts to skip native steps when `DOCS_RS` is
-        // set (https://docs.rs/about/builds). The bindings written above are all
+        // docs.rs builds every listed target on a Linux host with no C
+        // toolchain for it, and asks build scripts to skip native steps when
+        // `DOCS_RS` is set (https://docs.rs/about/builds). The bindings written above are all
         // rustdoc needs, so SQLite itself is not compiled there.
         println!("cargo:rerun-if-env-changed=DOCS_RS");
         if env::var_os("DOCS_RS").is_some() {
@@ -259,7 +262,8 @@ mod build_bundled {
                     None => {
                         if is_windows && !cfg!(feature = "bundled-sqlcipher-vendored-openssl") {
                             panic!(
-                                "Missing environment variable OPENSSL_DIR or OPENSSL_DIR is not set"
+                                "Missing environment variable OPENSSL_DIR or OPENSSL_DIR is not \
+                                 set"
                             )
                         } else {
                             (vec![PathBuf::new()], PathBuf::new())
@@ -268,8 +272,8 @@ mod build_bundled {
                     Some(openssl_dir) => {
                         let lib_dir = lib_dir.map(|d| vec![d]).unwrap_or_else(|| {
                             let mut lib_dirs = vec![];
-                            // OpenSSL 3.0 now puts its libraries in lib64/ by default,
-                            // check for both it and lib/.
+                            // OpenSSL 3.0 now puts its libraries in lib64/ by
+                            // default, check for both it and lib/.
                             if openssl_dir.join("lib64").exists() {
                                 lib_dirs.push(openssl_dir.join("lib64"));
                             }
@@ -329,8 +333,9 @@ mod build_bundled {
             cfg.flag("-fsanitize=address");
         }
 
-        // If explicitly requested: enable static linking against the Microsoft Visual
-        // C++ Runtime to avoid dependencies on vcruntime140.dll and similar libraries.
+        // If explicitly requested: enable static linking against the Microsoft
+        // Visual C++ Runtime to avoid dependencies on vcruntime140.dll and
+        // similar libraries.
         if env::var("CARGO_CFG_TARGET_FEATURE")
             .is_ok_and(|v| v.split(',').any(|tf| tf == "crt-static"))
             && is_compiler("msvc")
@@ -480,9 +485,10 @@ mod build_linked {
     #[cfg(feature = "vcpkg")]
     extern crate vcpkg;
 
-    use super::{HeaderLocation, bindings, env_prefix, is_compiler, lib_name, win_target};
     use std::env;
     use std::path::Path;
+
+    use super::{HeaderLocation, bindings, env_prefix, is_compiler, lib_name, win_target};
 
     pub fn main(_out_dir: &str, out_path: &Path) {
         let header = find_sqlite();
@@ -513,7 +519,8 @@ mod build_linked {
             _ => "dylib",
         }
     }
-    // Prints the necessary cargo link commands and returns the path to the header.
+    // Prints the necessary cargo link commands and returns the path to the
+    // header.
     fn find_sqlite() -> HeaderLocation {
         let link_lib = lib_name();
 
@@ -565,10 +572,10 @@ mod build_linked {
                 HeaderLocation::Wrapper
             }
         } else {
-            // No env var set and pkg-config couldn't help; just output the link-lib
-            // request and hope that the library exists on the system paths. We used to
-            // output /usr/lib explicitly, but that can introduce other linking problems;
-            // see https://github.com/rusqlite/rusqlite/issues/207.
+            // No env var set and pkg-config couldn't help; just output the
+            // link-lib request and hope that the library exists on the system
+            // paths. We used to output /usr/lib explicitly, but that can
+            // introduce other linking problems; see https://github.com/rusqlite/rusqlite/issues/207.
             #[cfg(not(feature = "loadable_extension"))]
             println!("cargo:rustc-link-lib={}={link_lib}", find_link_mode());
             HeaderLocation::Wrapper
@@ -593,9 +600,9 @@ mod build_linked {
 #[cfg(not(feature = "buildtime_bindgen"))]
 #[allow(dead_code)]
 mod bindings {
-    use super::HeaderLocation;
-
     use std::path::Path;
+
+    use super::HeaderLocation;
 
     static PREBUILT_BINDGENS: &[&str] = &["bindgen_3.45.3"];
 
@@ -607,10 +614,11 @@ mod bindings {
 
 #[cfg(feature = "buildtime_bindgen")]
 mod bindings {
-    use super::HeaderLocation;
+    use std::path::Path;
+
     use bindgen::callbacks::{IntKind, ParseCallbacks};
 
-    use std::path::Path;
+    use super::HeaderLocation;
     #[derive(Debug)]
     struct SqliteTypeChooser;
 

@@ -14,19 +14,16 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 use std::panic::{RefUnwindSafe, catch_unwind};
-use std::ptr;
-use std::slice;
 use std::str::Utf8Error;
-
-use crate::ffi::{sqlite3_context, sqlite3_free, sqlite3_value};
+use std::{ptr, slice};
 
 use crate::error::{check, error_from_sqlite_code, result_error, to_sqlite_error};
-use crate::ffi;
+use crate::ffi::{sqlite3_context, sqlite3_free, sqlite3_value};
 pub use crate::ffi::{sqlite3_vtab, sqlite3_vtab_cursor};
 use crate::types::{Assign, RawValue, ToSql, ValueRef};
 pub use crate::types::{ValueIter, Values};
 use crate::util::{alloc, cstr_from_ptr, free_boxed_value, from_raw_parts, from_raw_parts_mut};
-use crate::{Connection, Error, InnerConnection, Name, Result};
+use crate::{Connection, Error, InnerConnection, Name, Result, ffi};
 
 // let conn: Connection = ...;
 // let mod: Module = ...; // VTab builder
@@ -151,15 +148,16 @@ impl<T: VTab> Module<T> {
         match T::KIND {
             VTabKind::EponymousOnly => module,
             VTabKind::Eponymous => {
-                // A virtual table is eponymous if its xCreate method is the exact same function
-                // as the xConnect method
+                // A virtual table is eponymous if its xCreate method is the
+                // exact same function as the xConnect method
                 module.base.xCreate = module.base.xConnect;
                 module.base.xDestroy = module.base.xDisconnect;
                 module
             }
             _ => {
-                // The xConnect and xCreate methods may do the same thing, but they must be
-                // different so that the virtual table is not an eponymous virtual table.
+                // The xConnect and xCreate methods may do the same thing, but
+                // they must be different so that the virtual table is not an
+                // eponymous virtual table.
                 module.base.xCreate = Some(rust_create::<T>);
                 module.base.xDestroy = Some(rust_destroy::<T>);
                 module
@@ -180,7 +178,8 @@ impl<T: VTab> Module<T> {
         module
     }
 
-    /// Create a modifiable virtual table implementation with support for transactions.
+    /// Create a modifiable virtual table implementation with support for
+    /// transactions.
     ///
     /// Step 2 of [Creating New Virtual Table Implementations](https://sqlite.org/vtab.html#creating_new_virtual_table_implementations).
     #[must_use]
@@ -643,7 +642,8 @@ pub enum DistinctMode {
     Grouped,
     /// This mode is used for a DISTINCT query.
     Distinct,
-    /// This mode is used for queries that have both DISTINCT and ORDER BY clauses.
+    /// This mode is used for queries that have both DISTINCT and ORDER BY
+    /// clauses.
     DistinctOrdered,
 }
 
@@ -824,6 +824,7 @@ impl Context {
     pub fn set_result<T: ToSql>(&mut self, value: T) -> Result<()> {
         value.into_sql(Assign::ctx((self.0, &[])))
     }
+
     /// Set current cell subtype
     pub fn set_result_subtype(&mut self, sub_type: std::ffi::c_uint) -> Result<()> {
         unsafe {
@@ -986,8 +987,12 @@ impl<'a> Deref for Updates<'a> {
 }
 impl Updates<'_> {
     /// Returns `true` if and only
-    /// - if the column corresponding to `idx` is unchanged by the UPDATE operation that the [`UpdateVTab::update`] method call was invoked to implement
-    /// - and if and the prior [`VTabCursor::column`] method call that was invoked to extract the value for that column returned without setting a result.
+    /// - if the column corresponding to `idx` is unchanged by the UPDATE
+    ///   operation that the [`UpdateVTab::update`] method call was invoked to
+    ///   implement
+    /// - and if and the prior [`VTabCursor::column`] method call that was
+    ///   invoked to extract the value for that column returned without setting
+    ///   a result.
     ///
     /// # Panics
     ///
@@ -1159,7 +1164,8 @@ pub fn parse_boolean(s: &str) -> Option<bool> {
     }
 }
 
-/// `<param_name>=['"`[]?<param_value>['"`]]?` => `(<param_name>, <param_value>)`
+/// `<param_name>=['"`[]?<param_value>['"`]]?` => `(<param_name>,
+/// <param_value>)`
 pub fn parameter(arg: &str) -> Result<(&str, Cow<'_, str>)> {
     let arg = arg.trim();
     match arg.split_once('=') {
@@ -1468,7 +1474,8 @@ where
             if args.len() == 1 {
                 (*vt).delete(ValueRef::from_value(args[0]))
             } else if ffi::sqlite3_value_type(args[0]) == ffi::SQLITE_NULL {
-                // TODO Make the distinction between argv[1] == NULL and argv[1] != NULL ?
+                // TODO Make the distinction between argv[1] == NULL and argv[1]
+                // != NULL ?
                 let values = Values { args };
                 match (*vt).insert(&Inserts { values }) {
                     Ok(rowid) => {
@@ -1657,12 +1664,11 @@ mod test {
         use std::ffi::{CStr, c_int};
         use std::sync::atomic::{AtomicU32, Ordering};
 
-        use crate::ffi;
         use crate::vtab::{
             Context, CreateVTab, Filters, IndexConstraintOp, IndexInfo, Inserts, Module,
             UpdateVTab, Updates, VTab, VTabConnection, VTabCursor, VTabKind,
         };
-        use crate::{Connection, Result};
+        use crate::{Connection, Result, ffi};
 
         static INSERT_SUBTYPE: AtomicU32 = AtomicU32::new(0);
 
@@ -1792,7 +1798,8 @@ mod test {
         assert_eq!(sub_type, 223);
 
         // Test insert callback can read subtype from scalar function result.
-        // Use a BLOB literal as input so the value remains a BLOB when inserted.
+        // Use a BLOB literal as input so the value remains a BLOB when
+        // inserted.
         db.execute(
             "INSERT INTO st(rowid, value) VALUES (1, set_subtype(X'62', 225))",
             [],

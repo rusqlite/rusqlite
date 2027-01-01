@@ -2,8 +2,7 @@
 use std::ptr;
 
 use crate::error::decode_result_raw;
-use crate::ffi;
-use crate::{Connection, Name, Result};
+use crate::{Connection, Name, Result, ffi};
 
 impl Connection {
     /// Specify the key for an encrypted database.

@@ -15,9 +15,8 @@
 //! ```
 use std::os::raw::{c_char, c_int};
 
-use rusqlite::ffi;
 use rusqlite::functions::FunctionFlags;
-use rusqlite::{Connection, Result};
+use rusqlite::{Connection, Result, ffi};
 
 /// Entry point for SQLite to load the extension.
 /// See <https://sqlite.org/c3ref/load_extension.html> on this function's name and usage.

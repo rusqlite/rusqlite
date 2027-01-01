@@ -245,8 +245,8 @@ impl ValueRef<'_> {
                         );
                         ValueRef::Blob(from_raw_parts(blob.cast::<u8>(), len))
                     } else {
-                        // The return value from sqlite3_value_blob() for a zero-length BLOB
-                        // is a NULL pointer.
+                        // The return value from sqlite3_value_blob() for a
+                        // zero-length BLOB is a NULL pointer.
                         ValueRef::Blob(&[])
                     }
                 }

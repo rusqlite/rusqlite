@@ -1,9 +1,8 @@
 //! Private implementation details of `rusqlite`.
 
+use fallible_iterator::FallibleIterator as _;
 use litrs::StringLit;
 use proc_macro::{Delimiter, Group, Literal, Span, TokenStream, TokenTree};
-
-use fallible_iterator::FallibleIterator as _;
 use sqlite3_parser::Bump;
 use sqlite3_parser::ast::ParameterInfo;
 use sqlite3_parser::ast::fmt::ToTokens as _;

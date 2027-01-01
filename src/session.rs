@@ -10,11 +10,10 @@ use std::ptr;
 use fallible_streaming_iterator::FallibleStreamingIterator;
 
 use crate::error::{Error, check, error_from_sqlite_code};
-use crate::ffi;
 use crate::hooks::Action;
 use crate::types::ValueRef;
 use crate::util::{from_raw_parts, from_raw_parts_mut};
-use crate::{Connection, MAIN_DB, Name, Result, errmsg_to_string};
+use crate::{Connection, MAIN_DB, Name, Result, errmsg_to_string, ffi};
 
 // https://sqlite.org/session.html
 
@@ -818,19 +817,20 @@ unsafe extern "C" fn x_output(p_out: *mut c_void, data: *const c_void, len: c_in
         let output = p_out as *mut &mut dyn Write;
         match (*output).write_all(bytes) {
             Ok(_) => ffi::SQLITE_OK,
-            Err(_) => ffi::SQLITE_IOERR_WRITE, // TODO check if err is a (ru)sqlite Error => propagate
+            Err(_) => ffi::SQLITE_IOERR_WRITE, /* TODO check if err is a (ru)sqlite Error =>
+                                                * propagate */
         }
     }
 }
 
 #[cfg(all(test, not(miri)))]
 mod test {
-    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-    use wasm_bindgen_test::wasm_bindgen_test as test;
-
-    use fallible_streaming_iterator::FallibleStreamingIterator as _;
     use std::io::Read;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    use fallible_streaming_iterator::FallibleStreamingIterator as _;
+    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+    use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::{Changeset, ChangesetIter, ConflictAction, ConflictType, Session};
     use crate::hooks::Action;

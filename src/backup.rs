@@ -33,25 +33,21 @@
 //! }
 //! ```
 
+use std::ffi::c_int;
 use std::marker::PhantomData;
 use std::path::Path;
-use std::ptr;
-
-use std::ffi::c_int;
-use std::thread;
 use std::time::Duration;
-
-use crate::ffi;
+use std::{ptr, thread};
 
 use crate::error::error_from_handle;
-use crate::{Connection, MAIN_DB, Name, Result};
+use crate::{Connection, MAIN_DB, Name, Result, ffi};
 
 impl Connection {
     /// Back up the `name` database to the given
     /// destination path.
     ///
-    /// If `progress` is not `None` / [`NO_PROGRESS`], it will be called periodically
-    /// until the backup completes.
+    /// If `progress` is not `None` / [`NO_PROGRESS`], it will be called
+    /// periodically until the backup completes.
     ///
     /// For more fine-grained control over the backup process (e.g.,
     /// to sleep periodically during the backup or to back up to an
@@ -88,8 +84,8 @@ impl Connection {
     }
 
     /// Restore the given source path into the
-    /// `name` database. If `progress` is not `None` / [`NO_PROGRESS`], it will be
-    /// called periodically until the restore completes.
+    /// `name` database. If `progress` is not `None` / [`NO_PROGRESS`], it will
+    /// be called periodically until the restore completes.
     ///
     /// For more fine-grained control over the restore process (e.g.,
     /// to sleep periodically during the restore or to restore from an
@@ -323,12 +319,13 @@ impl Drop for Backup<'_, '_> {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::time::Duration;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::{Backup, NO_PROGRESS, Progress};
     use crate::{Connection, MAIN_DB, Result, TEMP_DB};
-    use std::time::Duration;
 
     #[cfg_attr(
         all(target_family = "wasm", target_os = "unknown"),

@@ -50,8 +50,8 @@
 //!    Using `MaybeUninit` here can be more efficient in some cases, but is
 //!    often inconvenient, so both are provided.
 //!
-//! 2. Exact/inexact refers to whether or not the entire buffer must be
-//!    filled in order for the call to be considered a success.
+//! 2. Exact/inexact refers to whether or not the entire buffer must be filled
+//!    in order for the call to be considered a success.
 //!
 //!    The "exact" functions require the provided buffer be entirely filled, or
 //!    they return an error, whereas the "inexact" functions read as much out of
@@ -187,8 +187,7 @@
 //! # }
 //! ```
 use std::cmp::min;
-use std::io;
-use std::ptr;
+use std::{io, ptr};
 
 use super::ffi;
 use super::types::{Assign, ToSql};
@@ -421,6 +420,7 @@ impl ToSql for ZeroBlob {
     fn to_sql(&self, a: Assign) -> Result<()> {
         a.assign_zeroblob(self.0)
     }
+
     fn into_sql(self, a: Assign) -> Result<()> {
         a.assign_zeroblob(self.0)
     }
@@ -428,11 +428,12 @@ impl ToSql for ZeroBlob {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::io::{BufRead as _, BufReader, BufWriter, Read as _, Seek as _, SeekFrom, Write as _};
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, MAIN_DB, Result};
-    use std::io::{BufRead as _, BufReader, BufWriter, Read as _, Seek as _, SeekFrom, Write as _};
 
     fn db_with_test_blob() -> Result<(Connection, i64)> {
         let db = Connection::open_in_memory()?;
@@ -490,8 +491,8 @@ mod test {
         blob.seek(SeekFrom::End(0))?;
         blob.seek(SeekFrom::Current(1)).unwrap_err();
 
-        // write_all should detect when we return Ok(0) because there is no space left,
-        // and return a write error
+        // write_all should detect when we return Ok(0) because there is no
+        // space left, and return a write error
         blob.reopen(rowid)?;
         blob.write_all(b"0123456789x").unwrap_err();
         Ok(())

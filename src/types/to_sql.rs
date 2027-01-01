@@ -1,10 +1,11 @@
+use std::borrow::Cow;
+use std::ffi::{CStr, CString};
+use std::rc::Rc;
+
 use super::{Assign, Null, Value, ValueRef};
 #[cfg(feature = "pointer")]
 use crate::util::free_boxed_value;
 use crate::{Error, Result, ffi};
-use std::borrow::Cow;
-use std::ffi::{CStr, CString};
-use std::rc::Rc;
 
 /// A trait for types that can be converted into SQLite values. Returns
 /// [`crate::Error::ToSqlConversionFailure`] if the conversion fails.
@@ -104,6 +105,7 @@ impl ToSql for Null {
     fn to_sql(&self, a: Assign) -> Result<()> {
         a.assign_null()
     }
+
     #[inline]
     fn into_sql(self, a: Assign) -> Result<()> {
         a.assign_null()
@@ -123,6 +125,7 @@ impl ToSql for f64 {
     fn to_sql(&self, a: Assign) -> Result<()> {
         a.assign_real(*self)
     }
+
     #[inline]
     fn into_sql(self, a: Assign) -> Result<()> {
         a.assign_real(self)
@@ -133,6 +136,7 @@ impl ToSql for f32 {
     fn to_sql(&self, a: Assign) -> Result<()> {
         a.assign_real((*self).into())
     }
+
     #[inline]
     fn into_sql(self, a: Assign) -> Result<()> {
         a.assign_real(self.into())
@@ -180,6 +184,7 @@ macro_rules! try_from_i64 {
                     |err| Error::ToSqlConversionFailure(err.into()),
                 )?)
             }
+
             #[inline]
             fn into_sql(self, a: Assign) -> Result<()> {
                 a.assign_int(i64::try_from(self).map_err(
@@ -198,6 +203,7 @@ macro_rules! try_from_i64 {
                     |err| Error::ToSqlConversionFailure(err.into()),
                 )?)
             }
+
             #[inline]
             fn into_sql(self, a: Assign) -> Result<()> {
                 a.assign_int(i64::try_from(self.get()).map_err(
@@ -288,6 +294,7 @@ impl<T: ToSql> ToSql for Option<T> {
             Some(ref t) => t.to_sql(a),
         }
     }
+
     #[inline]
     fn into_sql(self, a: Assign) -> Result<()> {
         match self {
@@ -302,6 +309,7 @@ impl<T> ToSql for (Rc<T>, &'static CStr) {
     fn to_sql(&self, _: Assign) -> Result<()> {
         Err(Error::PointerMustBePassedByValue)
     }
+
     /// Pass a `Rc` as a raw pointer to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe extern "C" fn free_rc<T>(p: *mut std::ffi::c_void) {
@@ -315,6 +323,7 @@ impl<T> ToSql for (Box<T>, &'static CStr) {
     fn to_sql(&self, _: Assign) -> Result<()> {
         Err(Error::PointerMustBePassedByValue)
     }
+
     /// Pass a `Rc` as a raw pointer to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe {
@@ -331,6 +340,7 @@ impl ToSql for (*mut std::ffi::c_void, &'static CStr) {
     fn to_sql(&self, a: Assign) -> Result<()> {
         unsafe { a.assign_ptr(self.0, self.1, None) }
     }
+
     /// Pass a `Rc` as a raw pointer to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe { a.assign_ptr(self.0, self.1, None) }
@@ -352,6 +362,7 @@ impl ToSql for CString {
             )
         }
     }
+
     /// Pass a `CString` as UTF-8 slice to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe extern "C" fn free_cstring(p: *mut std::ffi::c_void) {
@@ -385,6 +396,7 @@ impl ToSql for &'static CStr {
 #[cfg(test)]
 mod test {
     use std::ffi::CString;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -469,7 +481,8 @@ mod test {
 
     #[test]
     fn test_cells() -> Result<()> {
-        use std::{rc::Rc, sync::Arc};
+        use std::rc::Rc;
+        use std::sync::Arc;
 
         let source_str: Box<str> = "Hello world!".into();
 
@@ -591,8 +604,9 @@ mod test {
     #[test]
     #[cfg_attr(miri, ignore)]
     fn test_uuid() -> Result<()> {
-        use crate::{Connection, params};
         use uuid::Uuid;
+
+        use crate::{Connection, params};
 
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo (id BLOB CHECK(length(id) = 16), label TEXT);")?;

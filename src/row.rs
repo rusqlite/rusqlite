@@ -1,11 +1,13 @@
+use std::convert;
+
 use fallible_iterator::FallibleIterator;
 use fallible_streaming_iterator::FallibleStreamingIterator;
-use std::convert;
 
 use super::{Error, Result, Statement};
 use crate::types::{FromSql, FromSqlError, ValueRef};
 
-/// A handle (lazy fallible streaming iterator) for the resulting rows of a query.
+/// A handle (lazy fallible streaming iterator) for the resulting rows of a
+/// query.
 #[must_use = "Rows is lazy and will do nothing unless consumed"]
 pub struct Rows<'stmt> {
     pub(crate) stmt: Option<&'stmt Statement<'stmt>>,
@@ -494,8 +496,9 @@ mod tests {
 
     #[test]
     fn test_try_from_row_for_tuple_1() -> Result<()> {
-        use crate::ToSql;
         use std::convert::TryFrom as _;
+
+        use crate::ToSql;
 
         let conn = Connection::open_in_memory()?;
         conn.execute(

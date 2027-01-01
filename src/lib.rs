@@ -54,50 +54,46 @@
 #![warn(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-pub use fallible_iterator;
-pub use fallible_streaming_iterator;
-
-pub use libsqlite3_sys as ffi;
-
 use std::cell::RefCell;
 use std::default::Default;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
-use std::fmt;
-
 use std::path::Path;
-use std::result;
-use std::str;
 use std::sync::{Arc, Mutex};
+use std::{fmt, result, str};
 
-#[cfg(feature = "cache")]
-use crate::cache::StatementCache;
-use crate::inner_connection::InnerConnection;
-use crate::raw_statement::RawStatement;
-use crate::types::ValueRef;
+pub use fallible_iterator;
+pub use fallible_streaming_iterator;
+pub use libsqlite3_sys as ffi;
+#[cfg(feature = "rusqlite-macros")]
+#[doc(hidden)]
+pub use rusqlite_macros::__bind;
 
 pub use crate::bind::BindIndex;
 #[cfg(feature = "cache")]
 pub use crate::cache::CachedStatement;
+#[cfg(feature = "cache")]
+use crate::cache::StatementCache;
 #[cfg(feature = "column_decltype")]
 pub use crate::column::Column;
 #[cfg(feature = "column_metadata")]
 pub use crate::column::ColumnMetadata;
 pub use crate::error::{Error, to_sqlite_error};
 pub use crate::ffi::ErrorCode;
+use crate::inner_connection::InnerConnection;
 #[cfg(feature = "load_extension")]
 pub use crate::load_extension_guard::LoadExtensionGuard;
 pub use crate::params::{Params, ParamsFromIter, params_from_iter};
+use crate::raw_statement::RawStatement;
 pub use crate::row::{AndThenRows, Map, MappedRows, Row, RowIndex, Rows};
 pub use crate::statement::{Statement, StatementStatus};
-pub use crate::transaction::TransactionState;
-pub use crate::transaction::{DropBehavior, Savepoint, Transaction, TransactionBehavior};
+pub use crate::transaction::{
+    DropBehavior, Savepoint, Transaction, TransactionBehavior, TransactionState,
+};
 pub use crate::types::ToSql;
+use crate::types::ValueRef;
 pub use crate::util::Name;
 use crate::util::to_string_lossy;
 pub use crate::version::*;
-#[cfg(feature = "rusqlite-macros")]
-#[doc(hidden)]
-pub use rusqlite_macros::__bind;
 
 #[macro_use]
 mod error;
@@ -150,10 +146,12 @@ pub(crate) mod util;
 #[cfg(feature = "wal")]
 pub mod wal;
 
-// Actually, only sqlite3_enable_load_extension is disabled (not sqlite3_load_extension)
+// Actually, only sqlite3_enable_load_extension is disabled (not
+// sqlite3_load_extension)
 #[cfg(all(feature = "loadable_extension", feature = "load_extension"))]
 compile_error!(
-    "feature \"loadable_extension\" and feature \"load_extension\" cannot be enabled at the same time"
+    "feature \"loadable_extension\" and feature \"load_extension\" cannot be enabled at the same \
+     time"
 );
 
 // Number of cached prepared statements we'll hold on to.
@@ -395,14 +393,14 @@ impl Connection {
     ///
     /// # WASM support
     ///
-    /// If you plan to use this connection type on the `wasm32-unknown-unknown` target please
-    /// make sure to read the following notes:
+    /// If you plan to use this connection type on the `wasm32-unknown-unknown`
+    /// target please make sure to read the following notes:
     ///
     /// - The database is stored in memory by default.
     /// - Enable the `wasm-bindgen` feature to use the built-in host functions
     ///   of `sqlite-wasm-rs`, or provide your own.
-    /// - Persistent VFS (Virtual File Systems) is optional,
-    ///   see <https://github.com/Spxg/sqlite-wasm-rs> for details
+    /// - Persistent VFS (Virtual File Systems) is optional, see <https://github.com/Spxg/sqlite-wasm-rs>
+    ///   for details
     #[inline]
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self> {
         let flags = OpenFlags::default();
@@ -529,9 +527,11 @@ impl Connection {
                 if false {
                     return Err(Error::ExecuteReturnedResults);
                 }
-                // incremental_vacuum frees one page per row, and its rows have no column
+                // incremental_vacuum frees one page per row, and its rows have
+                // no column
                 while stmt.column_count() == 0 && stmt.step()? {}
-                // Report an error from the commit of a statement stopped at its first row
+                // Report an error from the commit of a statement stopped at its
+                // first row
                 stmt.reset()?;
             }
             if tail == 0 || tail >= sql.len() {
@@ -667,7 +667,8 @@ impl Connection {
     /// Convenience method to execute a query that is expected to return exactly
     /// one row.
     ///
-    /// Returns `Err(QueryReturnedMoreThanOneRow)` if the query returns more than one row.
+    /// Returns `Err(QueryReturnedMoreThanOneRow)` if the query returns more
+    /// than one row.
     ///
     /// Returns `Err(QueryReturnedNoRows)` if no results are returned. If the
     /// query truly is optional, you can call
@@ -760,7 +761,8 @@ impl Connection {
     /// # Errors
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
-    /// or if the underlying SQLite call fails or if `sql` is empty or comment only.
+    /// or if the underlying SQLite call fails or if `sql` is empty or comment
+    /// only.
     #[inline]
     pub fn prepare_with_flags(&self, sql: &str, flags: PrepFlags) -> Result<Statement<'_>> {
         let (stmt, tail) = self.db.borrow_mut().prepare(self, sql, flags)?;
@@ -1032,7 +1034,8 @@ impl Connection {
 
     /// Return the total number of rows modified, inserted or deleted by all
     /// completed INSERT, UPDATE or DELETE statements since the database
-    /// connection was opened, including those executed as part of trigger programs.
+    /// connection was opened, including those executed as part of trigger
+    /// programs.
     ///
     /// See <https://www.sqlite.org/c3ref/total_changes.html>
     #[inline]
@@ -1099,6 +1102,7 @@ impl Connection {
             .borrow_mut()
             .set_clientdata(name, (), data, |_, _, _| ffi::SQLITE_OK)
     }
+
     /// Retrieve client data
     ///
     /// # Safety
@@ -1158,8 +1162,9 @@ impl fmt::Debug for Connection {
 ///
 /// # Warning
 ///
-/// There is no recovery on parsing error, when an invalid statement is found in `sql`, SQLite cannot jump to the next statement.
-/// So you should break the loop when an error is raised by the `next` method.
+/// There is no recovery on parsing error, when an invalid statement is found in
+/// `sql`, SQLite cannot jump to the next statement. So you should break the
+/// loop when an error is raised by the `next` method.
 ///
 /// ```rust
 /// use fallible_iterator::FallibleIterator;
@@ -1349,24 +1354,33 @@ impl InterruptHandle {
 pub enum FileControl<'p> {
     // Write the current state of the lock
     //LockState = ffi::SQLITE_FCNTL_LOCKSTATE,
-    /// Give the VFS layer a hint of how large the database file will grow to be during the current transaction.
+    /// Give the VFS layer a hint of how large the database file will grow to be
+    /// during the current transaction.
     SizeHint(&'p mut ffi::sqlite3_int64),
-    /// Used by in-memory VFS that implements `sqlite3_deserialize()` to set an upper bound on the size of the in-memory database.
+    /// Used by in-memory VFS that implements `sqlite3_deserialize()` to set an
+    /// upper bound on the size of the in-memory database.
     SizeLimit(&'p mut ffi::sqlite3_int64),
-    /// Used to request that the VFS extends and truncates the database file in chunks of a size specified by the user.
+    /// Used to request that the VFS extends and truncates the database file in
+    /// chunks of a size specified by the user.
     ChunkSize(&'p mut c_int),
     /// Used to set or query the persistent Write Ahead Log setting.
     PersistWal(&'p mut c_int),
-    /// Used to set or query the persistent "powersafe-overwrite" or "PSOW" setting.
+    /// Used to set or query the persistent "powersafe-overwrite" or "PSOW"
+    /// setting.
     PowerSafeOverwrite(&'p mut c_int),
-    /// Used to query or set the maximum number of bytes that will be used for memory-mapped I/O.
+    /// Used to query or set the maximum number of bytes that will be used for
+    /// memory-mapped I/O.
     MMapSize(&'p mut ffi::sqlite3_int64),
-    /// Whether or not the file has been renamed, moved, or deleted since it was first opened.
+    /// Whether or not the file has been renamed, moved, or deleted since it was
+    /// first opened.
     #[cfg(unix)]
     HasMoved(&'p mut c_int),
-    /// Used to configure a VFS to block for up to M milliseconds before failing when attempting to obtain a file lock using the xLock or xShmLock methods of the VFS.
+    /// Used to configure a VFS to block for up to M milliseconds before failing
+    /// when attempting to obtain a file lock using the xLock or xShmLock
+    /// methods of the VFS.
     LockTimeout(&'p mut c_int),
-    /// Used to configure the VFS to block when taking a SHARED lock to connect to a wal mode database.
+    /// Used to configure the VFS to block when taking a SHARED lock to connect
+    /// to a wal mode database.
     #[cfg(feature = "modern_sqlite")]
     BlockOnConnect(&'p mut c_int),
     /// Detect changes to a database file.
@@ -1380,14 +1394,14 @@ doc_comment::doctest!("../README.md");
 
 #[cfg(all(test, not(miri)))]
 mod test {
-    use std::assert_matches;
+    use std::error::Error as StdError;
+    use std::{assert_matches, fmt};
+
+    use fallible_iterator::FallibleIterator as _;
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::*;
-    use fallible_iterator::FallibleIterator as _;
-    use std::error::Error as StdError;
-    use std::fmt;
 
     // this function is never called, but is still type checked; in
     // particular, calls with specific instantiations will require
@@ -1555,9 +1569,9 @@ mod test {
     fn test_close_retry() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        // force the DB to be busy by preparing a statement; this must be done at the
-        // FFI level to allow us to call .close() without dropping the prepared
-        // statement first.
+        // force the DB to be busy by preparing a statement; this must be done
+        // at the FFI level to allow us to call .close() without dropping the
+        // prepared statement first.
         let raw_stmt = {
             use std::ffi::c_int;
             use std::ptr;
@@ -1578,8 +1592,8 @@ mod test {
             raw_stmt
         };
 
-        // now that we have an open statement, trying (and retrying) to close should
-        // fail.
+        // now that we have an open statement, trying (and retrying) to close
+        // should fail.
         let (db, _) = db.close().unwrap_err();
         let (db, _) = db.close().unwrap_err();
         let (db, _) = db.close().unwrap_err();

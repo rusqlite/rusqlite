@@ -1,10 +1,8 @@
 use std::ffi::{CString, c_char};
-use std::ptr;
-use std::str;
+use std::{ptr, str};
 
-use crate::ffi;
 use crate::util::cstr_from_ptr;
-use crate::{Connection, Error, Name, Result, Statement};
+use crate::{Connection, Error, Name, Result, Statement, ffi};
 
 /// Information about a column of a SQLite query.
 #[cfg(feature = "column_decltype")]
@@ -193,7 +191,8 @@ impl Statement<'_> {
     /// Returns the names of the database, table, and row from which
     /// each column of this query's results originate.
     ///
-    /// Computed or otherwise derived columns will have None values for these fields.
+    /// Computed or otherwise derived columns will have None values for these
+    /// fields.
     #[cfg(feature = "column_metadata")]
     pub fn columns_with_metadata(
         &self,
@@ -270,7 +269,8 @@ impl Statement<'_> {
 impl Connection {
     /// Check if `table_name`.`column_name` exists.
     ///
-    /// `db_name` is main, temp, the name in ATTACH, or `None` to search all databases.
+    /// `db_name` is main, temp, the name in ATTACH, or `None` to search all
+    /// databases.
     pub fn column_exists<N: Name>(
         &self,
         db_name: Option<N>,
@@ -282,7 +282,8 @@ impl Connection {
 
     /// Check if `table_name` exists.
     ///
-    /// `db_name` is main, temp, the name in ATTACH, or `None` to search all databases.
+    /// `db_name` is main, temp, the name in ATTACH, or `None` to search all
+    /// databases.
     pub fn table_exists<N: Name>(&self, db_name: Option<N>, table_name: N) -> Result<bool> {
         self.exists(db_name, table_name, None)
     }
@@ -485,7 +486,8 @@ mod test {
 
     #[test]
     fn test_column_name_in_error() -> Result<()> {
-        use crate::{Error, types::Type};
+        use crate::Error;
+        use crate::types::Type;
         let db = Connection::open_in_memory()?;
         db.execute_batch(
             "BEGIN;

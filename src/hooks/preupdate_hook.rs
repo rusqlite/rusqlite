@@ -3,17 +3,14 @@ use std::fmt::Debug;
 use std::panic::catch_unwind;
 use std::ptr;
 
-use super::Action;
-use super::expect_utf8;
-use crate::Connection;
-use crate::Result;
+use super::{Action, expect_utf8};
 use crate::error::check;
-use crate::ffi;
 use crate::inner_connection::InnerConnection;
 use crate::types::ValueRef;
+use crate::{Connection, Result, ffi};
 
-/// The possible cases for when a PreUpdateHook gets triggered. Allows access to the relevant
-/// functions for each case through the contained values.
+/// The possible cases for when a PreUpdateHook gets triggered. Allows access to
+/// the relevant functions for each case through the contained values.
 #[derive(Debug)]
 pub enum PreUpdateCase {
     /// Pre-update hook was triggered by an insert.
@@ -28,7 +25,8 @@ pub enum PreUpdateCase {
         new_value_accessor: PreUpdateNewValueAccessor,
     },
     /// This variant is not normally produced by SQLite. You may encounter it
-    /// if you're using a different version than what's supported by this library.
+    /// if you're using a different version than what's supported by this
+    /// library.
     Unknown,
 }
 
@@ -43,7 +41,8 @@ impl From<PreUpdateCase> for Action {
     }
 }
 
-/// An accessor to access the old values of the row being deleted/updated during the preupdate callback.
+/// An accessor to access the old values of the row being deleted/updated during
+/// the preupdate callback.
 #[derive(Debug)]
 pub struct PreUpdateOldValueAccessor {
     db: *mut ffi::sqlite3,
@@ -60,7 +59,8 @@ impl PreUpdateOldValueAccessor {
     /// Returns 0 if the preupdate callback was invoked as a result of
     /// a direct insert, update, or delete operation;
     /// 1 for inserts, updates, or deletes invoked by top-level triggers;
-    /// 2 for changes resulting from triggers called by top-level triggers; and so forth.
+    /// 2 for changes resulting from triggers called by top-level triggers; and
+    /// so forth.
     pub fn get_query_depth(&self) -> i32 {
         unsafe { ffi::sqlite3_preupdate_depth(self.db) }
     }
@@ -98,7 +98,8 @@ impl PreUpdateNewValueAccessor {
     /// Returns 0 if the preupdate callback was invoked as a result of
     /// a direct insert, update, or delete operation;
     /// 1 for inserts, updates, or deletes invoked by top-level triggers;
-    /// 2 for changes resulting from triggers called by top-level triggers; and so forth.
+    /// 2 for changes resulting from triggers called by top-level triggers; and
+    /// so forth.
     pub fn get_query_depth(&self) -> i32 {
         unsafe { ffi::sqlite3_preupdate_depth(self.db) }
     }
@@ -126,8 +127,8 @@ impl Connection {
     ///
     /// - the name of the database ("main", "temp", ...),
     /// - the name of the table that is updated,
-    /// - a variant of the PreUpdateCase enum which allows access to extra functions depending
-    ///   on whether it's an update, delete or insert.
+    /// - a variant of the PreUpdateCase enum which allows access to extra
+    ///   functions depending on whether it's an update, delete or insert.
     #[inline]
     pub fn preupdate_hook<F>(&mut self, hook: Option<F>) -> Result<()>
     where
@@ -217,10 +218,10 @@ impl InnerConnection {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
-
-    use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::super::Action;
     use super::PreUpdateCase;

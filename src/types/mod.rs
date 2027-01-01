@@ -74,6 +74,8 @@ impl ToSql for DateTimeSql {
 //! implements [`ToSql`] or [`FromSql`] for the cases where you want to know if
 //! a value was NULL (which gets translated to `None`).
 
+use std::fmt;
+
 pub use self::assign::Assign;
 #[cfg(test)]
 pub(crate) use self::assign::SINK;
@@ -83,8 +85,6 @@ pub use self::raw_value::{RawValue, ValueIter, Values};
 pub use self::to_sql::ToSql;
 pub use self::value::Value;
 pub use self::value_ref::ValueRef;
-
-use std::fmt;
 
 mod assign;
 #[deprecated(note = "use jiff or time instead", since = "0.44.0")]
@@ -150,12 +150,13 @@ impl fmt::Display for Type {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::ffi::{c_double, c_int};
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::Value;
     use crate::{Connection, Error, Result, Statement};
-    use std::ffi::{c_double, c_int};
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
