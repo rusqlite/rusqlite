@@ -621,7 +621,11 @@ impl Statement<'_> {
     #[inline]
     fn execute_with_bound_parameters(&mut self) -> Result<usize> {
         self.check_update()?;
-        let r = self.stmt.step();
+        let mut r = self.stmt.step();
+        // incremental_vacuum frees one page per row, and its rows have no column
+        while r == ffi::SQLITE_ROW && self.column_count() == 0 {
+            r = self.stmt.step();
+        }
         let rr = self.stmt.reset();
         match r {
             ffi::SQLITE_DONE => match rr {

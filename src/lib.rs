@@ -1658,6 +1658,28 @@ mod test {
     }
 
     #[test]
+    fn test_execute_incremental_vacuum() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "PRAGMA auto_vacuum = INCREMENTAL;
+             CREATE TABLE foo(x);
+             INSERT INTO foo VALUES(zeroblob(100000));
+             DELETE FROM foo;",
+        )?;
+        let free = || db.pragma_query_one::<i64>(None, "freelist_count");
+        let before = free()?;
+        assert!(before > 10);
+
+        db.execute("PRAGMA incremental_vacuum(10)", [])?;
+        assert_eq!(before - 10, free()?);
+
+        let mut stmt = db.prepare("PRAGMA incremental_vacuum")?;
+        stmt.execute([])?;
+        assert_eq!(0, free()?);
+        Ok(())
+    }
+
+    #[test]
     fn test_execute_batch_select_first_row_only() -> Result<()> {
         let db = Connection::open_in_memory()?;
         // abs() overflows on the second row
