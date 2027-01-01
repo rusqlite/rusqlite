@@ -1,12 +1,10 @@
-use super::StatementStatus;
-use super::ffi;
-use crate::util::ParamIndexCache;
-use crate::util::SqliteMallocString;
-use crate::util::cstr_from_ptr;
 use std::ffi::{CStr, c_int};
 use std::ptr;
 #[cfg(feature = "cache")]
 use std::sync::Arc;
+
+use super::{StatementStatus, ffi};
+use crate::util::{ParamIndexCache, SqliteMallocString, cstr_from_ptr};
 
 // Private newtype for raw sqlite3_stmts that finalize themselves when dropped.
 #[derive(Debug)]
@@ -122,10 +120,10 @@ impl RawStatement {
                 loop {
                     unsafe {
                         let mut rc = ffi::sqlite3_step(self.ptr);
-                        // Bail out early for success and errors unrelated to locking. We
-                        // still need check `is_locked` after this, but checking now lets us
-                        // avoid one or two (admittedly cheap) calls into SQLite that we
-                        // don't need to make.
+                        // Bail out early for success and errors unrelated to
+                        // locking. We still need check `is_locked` after this,
+                        // but checking now lets us avoid one or two (admittedly
+                        // cheap) calls into SQLite that we don't need to make.
                         if (rc & 0xff) != ffi::SQLITE_LOCKED {
                             break rc;
                         }

@@ -80,8 +80,9 @@ bitflags::bitflags! {
 /// Trace event
 #[non_exhaustive]
 pub enum TraceEvent<'s> {
-    /// when a prepared statement first begins running and possibly at other times during the execution
-    /// of the prepared statement, such as at the start of each trigger subprogram
+    /// when a prepared statement first begins running and possibly at other
+    /// times during the execution of the prepared statement, such as at the
+    /// start of each trigger subprogram
     Stmt(StmtRef<'s>, &'s str),
     /// when the statement finishes
     Profile(StmtRef<'s>, Duration),
@@ -192,8 +193,10 @@ impl Connection {
                         _ => {}
                     }
                 }));
-                // The integer return value from the callback is currently ignored, though this may change in future releases.
-                // Callback implementations should return zero to ensure future compatibility.
+                // The integer return value from the callback is currently
+                // ignored, though this may change in future releases.
+                // Callback implementations should return zero to ensure future
+                // compatibility.
                 ffi::SQLITE_OK
             }
         }
@@ -219,10 +222,10 @@ impl Connection {
 #[cfg(all(test, not(miri)))]
 mod test {
     use std::cell::RefCell;
+    use std::time::Duration;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
-
-    use std::time::Duration;
 
     use super::{TraceEvent, TraceEventCodes};
     use crate::{Connection, Result};
@@ -257,7 +260,8 @@ mod test {
                     assert!(db.is_autocommit());
                     // https://www.sqlite.org/c3ref/db_filename.html
                     // if database N is a temporary or in-memory database,
-                    // then this function will return either a NULL pointer or an empty string.
+                    // then this function will return either a NULL pointer or
+                    // an empty string.
                     assert!(db.db_filename().is_none_or(|s| s.is_empty()));
                 }
             }),

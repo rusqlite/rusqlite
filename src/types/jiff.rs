@@ -1,9 +1,7 @@
 //! Convert some `jiff` types.
 
-use jiff::{
-    Timestamp,
-    civil::{Date, DateTime, Time},
-};
+use jiff::Timestamp;
+use jiff::civil::{Date, DateTime, Time};
 
 use crate::Result;
 use crate::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Type, ValueRef};
@@ -69,7 +67,8 @@ impl ToSql for Timestamp {
     }
 }
 
-/// RFC3339 ("YYYY-MM-DD HH:MM:SS.SSS[+-]HH:MM") or unix timestamp (in seconds) into `Timestamp`.
+/// RFC3339 ("YYYY-MM-DD HH:MM:SS.SSS[+-]HH:MM") or unix timestamp (in seconds)
+/// into `Timestamp`.
 impl FromSql for Timestamp {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         if value.data_type() == Type::Integer {
@@ -86,14 +85,12 @@ impl FromSql for Timestamp {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use jiff::Timestamp;
+    use jiff::civil::{Date, DateTime, Time};
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, Result};
-    use jiff::{
-        Timestamp,
-        civil::{Date, DateTime, Time},
-    };
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;

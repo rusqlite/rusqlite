@@ -3,8 +3,7 @@ use std::ffi::{c_int, c_void};
 use std::panic::catch_unwind;
 use std::time::Duration;
 
-use crate::ffi;
-use crate::{Connection, InnerConnection, Result};
+use crate::{Connection, InnerConnection, Result, ffi};
 
 impl Connection {
     /// Set a busy handler that sleeps for a specified amount of time when a
@@ -101,11 +100,12 @@ impl InnerConnection {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, ErrorCode, Result, TransactionBehavior};
-    use std::sync::atomic::{AtomicBool, Ordering};
 
     #[cfg_attr(
         all(target_family = "wasm", target_os = "unknown"),

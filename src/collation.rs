@@ -4,9 +4,8 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 use std::panic::catch_unwind;
 use std::ptr;
 
-use crate::ffi;
 use crate::util::{free_boxed_value, from_raw_parts};
-use crate::{Connection, Error, InnerConnection, Name, Result};
+use crate::{Connection, Error, InnerConnection, Name, Result, ffi};
 
 impl Connection {
     /// Add or modify a collation.
@@ -110,8 +109,8 @@ impl InnerConnection {
             )
         };
         let res = self.decode_result(r);
-        // The xDestroy callback is not called if the sqlite3_create_collation_v2()
-        // function fails.
+        // The xDestroy callback is not called if the
+        // sqlite3_create_collation_v2() function fails.
         if res.is_err() {
             drop(unsafe { Box::from_raw(boxed_f) });
         }
@@ -191,13 +190,14 @@ impl InnerConnection {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::cmp::Ordering;
+
+    use fallible_streaming_iterator::FallibleStreamingIterator as _;
+    use unicase::UniCase;
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, Result, error, ffi};
-    use fallible_streaming_iterator::FallibleStreamingIterator as _;
-    use std::cmp::Ordering;
-    use unicase::UniCase;
 
     fn unicase_compare(s1: &str, s2: &str) -> Ordering {
         UniCase::new(s1).cmp(&UniCase::new(s2))

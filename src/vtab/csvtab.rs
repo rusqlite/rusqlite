@@ -27,13 +27,12 @@ use std::fs::File;
 use std::path::Path;
 use std::str;
 
-use crate::ffi;
 use crate::types::Null;
 use crate::vtab::{
     Context, CreateVTab, Filters, IndexInfo, Module, VTab, VTabConfig, VTabConnection, VTabCursor,
     VTabKind, escape_double_quote, parse_boolean,
 };
-use crate::{Connection, Error, Result};
+use crate::{Connection, Error, Result, ffi};
 
 const MODULE_NAME: &CStr = c"csv";
 
@@ -349,12 +348,12 @@ impl From<csv::Error> for Error {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use fallible_iterator::FallibleIterator as _;
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::vtab::csvtab;
     use crate::{Connection, Result};
-    use fallible_iterator::FallibleIterator as _;
 
     #[cfg_attr(
         all(target_family = "wasm", target_os = "unknown"),
@@ -394,8 +393,7 @@ mod test {
 
         {
             let mut s = db.prepare(
-                "SELECT v1.rowid, v1.* FROM vtab v1 NATURAL JOIN vtab v2 WHERE \
-                     v1.rowid < v2.rowid",
+                "SELECT v1.rowid, v1.* FROM vtab v1 NATURAL JOIN vtab v2 WHERE v1.rowid < v2.rowid",
             )?;
 
             let mut rows = s.query([])?;

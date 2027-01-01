@@ -1,10 +1,8 @@
-use super::Blob;
-
 use std::mem::MaybeUninit;
 use std::slice::from_raw_parts_mut;
 
-use crate::ffi;
-use crate::{Error, Result};
+use super::Blob;
+use crate::{Error, Result, ffi};
 
 impl Blob<'_> {
     /// Write `buf` to `self` starting at `write_start`, returning an error if
@@ -136,8 +134,8 @@ impl Blob<'_> {
         //
         // 1. This is equivalent to `read_len <= len - read_start` via algebra.
         // 2. We know that `read_len` is `min(len - read_start, buf.len())`
-        // 3. Expanding, this is `min(len - read_start, buf.len()) <= len - read_start`,
-        //    or `min(A, B) <= A` which is clearly true.
+        // 3. Expanding, this is `min(len - read_start, buf.len()) <= len -
+        //    read_start`, or `min(A, B) <= A` which is clearly true.
         //
         // Note that this stuff is in debug_assert so no need to use checked_add
         // and such -- we'll always panic on overflow in debug builds.
@@ -192,12 +190,13 @@ impl Blob<'_> {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    // to ensure we don't modify seek pos
+    use std::io::Seek as _;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, MAIN_DB, Result};
-    // to ensure we don't modify seek pos
-    use std::io::Seek as _;
 
     #[test]
     fn test_pos_io() -> Result<()> {

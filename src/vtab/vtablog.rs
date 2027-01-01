@@ -12,8 +12,7 @@ use crate::vtab::{
     Context, CreateVTab, Filters, IndexInfo, Inserts, Module, TransactionVTab, UpdateVTab, Updates,
     VTab, VTabConnection, VTabCursor, VTabKind,
 };
-use crate::{Connection, Error, Result};
-use crate::{ValueRef, ffi};
+use crate::{Connection, Error, Result, ValueRef, ffi};
 
 const MODULE_NAME: &CStr = c"vtablog";
 
@@ -286,7 +285,8 @@ unsafe impl VTabCursor for VTabLogCursor {
         args: &mut Filters<'_>,
     ) -> Result<()> {
         println!(
-            "VTabLogCursor::filter(tab={}, cursor={}, idx_num={idx_num}, idx_str={idx_str:?}, args={})",
+            "VTabLogCursor::filter(tab={}, cursor={}, idx_num={idx_num}, idx_str={idx_str:?}, \
+             args={})",
             self.vtab().i_inst,
             self.i_cursor,
             args.len()

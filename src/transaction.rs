@@ -1,6 +1,7 @@
+use std::ops::Deref;
+
 use crate::pragma::Sql;
 use crate::{Connection, Result};
-use std::ops::Deref;
 
 /// Options for transaction behavior. See [BEGIN
 /// TRANSACTION](http://www.sqlite.org/lang_transaction.html) for details.
@@ -559,6 +560,7 @@ impl Connection {
 #[cfg(all(test, not(miri)))]
 mod test {
     use std::assert_matches;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -733,7 +735,10 @@ mod test {
         let mut db = Connection::open_in_memory()?;
 
         db.pragma_update(None, "foreign_keys", true)?;
-        db.execute_batch("CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) DEFERRABLE INITIALLY DEFERRED);")?;
+        db.execute_batch(
+            "CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) \
+             DEFERRABLE INITIALLY DEFERRED);",
+        )?;
         {
             let mut sp = db.savepoint()?;
             sp.execute("INSERT INTO f VALUES (0)", [])?;

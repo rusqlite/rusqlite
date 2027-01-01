@@ -4,8 +4,7 @@ use std::ops::{Deref, DerefMut};
 use std::ptr::NonNull;
 
 use crate::error::{error_from_handle, error_from_sqlite_code};
-use crate::ffi;
-use crate::{Connection, Error, Name, Result};
+use crate::{Connection, Error, Name, Result, ffi};
 
 /// Shared (`SQLITE_SERIALIZE_NOCOPY`) serialized database
 pub struct SharedData<'conn> {

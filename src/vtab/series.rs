@@ -6,13 +6,12 @@
 use std::borrow::Cow;
 use std::ffi::{CStr, c_int};
 
-use crate::ffi;
 use crate::types::{FromSql, RawValue, Type};
 use crate::vtab::{
     Context, Filters, IndexConstraintOp, IndexFlags, IndexInfo, Module, VTab, VTabConfig,
     VTabConnection, VTabCursor,
 };
-use crate::{Connection, Error, Result};
+use crate::{Connection, Error, Result, ffi};
 
 const MODULE_NAME: &CStr = c"generate_series";
 
@@ -301,6 +300,7 @@ impl SeriesTabCursor {
         self.done = true;
         Ok(())
     }
+
     fn min_max(&mut self, idx_num: QueryPlanFlags, args: &mut Args<'_>) -> Result<bool> {
         const NO_ROWS: Result<bool, Error> = Ok(true);
         if idx_num.intersects(
@@ -423,6 +423,7 @@ impl SeriesTabCursor {
         }
         Ok(false)
     }
+
     // Return the number of steps between pCur->iBase and pCur->iTerm if
     // the step width is pCur->iStep.
     fn steps(&self) -> u64 {
@@ -623,6 +624,7 @@ impl Args<'_> {
         self.1 += 1;
         v
     }
+
     fn raw(&mut self) -> (&mut RawValue, usize) {
         let r = (&mut self.0[self.1], self.1);
         self.1 += 1;
@@ -632,12 +634,12 @@ impl Args<'_> {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use fallible_iterator::FallibleIterator as _;
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::vtab::series;
     use crate::{Connection, OptionalExtension as _, Result};
-    use fallible_iterator::FallibleIterator as _;
 
     #[test]
     fn test_series_module() -> Result<()> {

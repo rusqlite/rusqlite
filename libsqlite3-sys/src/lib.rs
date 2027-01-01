@@ -11,9 +11,9 @@ extern crate openssl_sys;
 ))]
 extern crate sqlite_wasm_rs;
 
-pub use self::error::*;
-
 use core::mem;
+
+pub use self::error::*;
 
 mod error;
 

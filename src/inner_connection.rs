@@ -1,12 +1,10 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 #[cfg(feature = "load_extension")]
 use std::path::Path;
-use std::ptr;
-use std::str;
 use std::sync::{Arc, Mutex};
+use std::{ptr, str};
 
-use super::ffi;
-use super::{Connection, InterruptHandle, Name, OpenFlags, PrepFlags, Result};
+use super::{Connection, InterruptHandle, Name, OpenFlags, PrepFlags, Result, ffi};
 use crate::error::{Error, decode_result_raw, error_from_handle, error_with_offset};
 use crate::raw_statement::RawStatement;
 use crate::statement::Statement;
@@ -49,7 +47,8 @@ impl InnerConnection {
             None => ptr::null(),
         };
 
-        // turn on extended results code before opening database to have a better diagnostic if a failure happens
+        // turn on extended results code before opening database to have a
+        // better diagnostic if a failure happens
         flags |= OpenFlags::SQLITE_OPEN_EXRESCODE;
 
         unsafe {
@@ -220,8 +219,8 @@ impl InnerConnection {
         if r != ffi::SQLITE_OK {
             return Err(unsafe { error_with_offset(self.db, r, sql) });
         }
-        // If the input text contains no SQL (if the input is an empty string or a
-        // comment) then *ppStmt is set to NULL.
+        // If the input text contains no SQL (if the input is an empty string or
+        // a comment) then *ppStmt is set to NULL.
         let tail = if c_tail.is_null() {
             0
         } else {
@@ -325,7 +324,8 @@ impl InnerConnection {
     ) -> Result<()> {
         let cs = db_name.as_ref().map(N::as_cstr).transpose()?;
         let cn = cs.as_ref().map_or(ptr::null(), |s| s.as_ptr());
-        // error code is not remembered and will not be recalled by sqlite3_errcode() or sqlite3_errmsg()
+        // error code is not remembered and will not be recalled by
+        // sqlite3_errcode() or sqlite3_errmsg()
         crate::error::check(unsafe { ffi::sqlite3_file_control(self.db, cn, op, arg) })
     }
 
@@ -340,7 +340,8 @@ impl InnerConnection {
         let ptr = data.map_or(ptr::null_mut(), |d| {
             Box::into_raw(Box::new(ClientData::new(self.db, x, d, set)))
         });
-        // callbacks expect a pointer to `T`, not to the `ClientData<T>` which wraps it.
+        // callbacks expect a pointer to `T`, not to the `ClientData<T>` which
+        // wraps it.
         let data_ptr = if ptr.is_null() {
             ptr::null_mut()
         } else {
@@ -367,6 +368,7 @@ impl InnerConnection {
         }
         Ok(data_ptr)
     }
+
     pub unsafe fn get_clientdata<T: 'static, N: Name>(&self, name: N) -> Result<*mut T> {
         let name = name.as_cstr()?;
         unsafe { ClientData::<T, ()>::as_ptr(ffi::sqlite3_get_clientdata(self.db, name.as_ptr())) }
@@ -401,6 +403,7 @@ impl<T: 'static, X: Copy> ClientData<T, X> {
             reset,
         }
     }
+
     pub(crate) unsafe fn as_ptr(ptr: *mut c_void) -> Result<*mut T> {
         if ptr.is_null() {
             return Ok(ptr::null_mut());
@@ -453,8 +456,8 @@ fn ensure_safe_sqlite_threading_mode() -> Result<()> {
         return Err(Error::SqliteSingleThreadedMode);
     }
 
-    // Now we know SQLite is _capable_ of being in Multi-thread of Serialized mode,
-    // but it's possible someone configured it to be in Single-thread mode
+    // Now we know SQLite is _capable_ of being in Multi-thread of Serialized
+    // mode, but it's possible someone configured it to be in Single-thread mode
     // before calling into us. That would mean we're exposing an unsafe API via
     // a safe one (in Rust terminology).
     //

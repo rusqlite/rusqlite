@@ -1,10 +1,9 @@
 //! Wrapper for `sqlite3_str`
-use std::{
-    ffi::{c_char, c_int},
-    io::Write as _,
-};
+use std::ffi::{c_char, c_int};
+use std::io::Write as _;
 
-use crate::{Result, error::check, ffi};
+use crate::error::check;
+use crate::{Result, ffi};
 
 pub(crate) struct Sqlite3Str {
     ptr: *mut ffi::sqlite3_str,
@@ -27,6 +26,7 @@ impl Sqlite3Str {
             ptr: unsafe { ffi::sqlite3_str_new(db) },
         }
     }
+
     pub fn into_raw(self) -> Result<(*mut c_char, ffi::sqlite3_uint64)> {
         check(unsafe { ffi::sqlite3_str_errcode(self.ptr) })?;
         let len = self.len();
@@ -34,6 +34,7 @@ impl Sqlite3Str {
         std::mem::forget(self);
         Ok((ptr, len as ffi::sqlite3_uint64))
     }
+
     pub fn len(&self) -> c_int {
         unsafe { ffi::sqlite3_str_length(self.ptr) }
     }
@@ -79,10 +80,10 @@ impl Drop for Sqlite3Str {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::ffi::CStr;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
-
-    use std::ffi::CStr;
 
     use crate::{Error, Result, ffi};
 

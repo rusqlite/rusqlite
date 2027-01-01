@@ -9,10 +9,11 @@
 //! module.
 //!
 //! ```rust
+//! use std::sync::Arc;
+//!
 //! use regex::Regex;
 //! use rusqlite::functions::FunctionFlags;
 //! use rusqlite::{Connection, Error, Result};
-//! use std::sync::Arc;
 //! type BoxError = Box<dyn std::error::Error + Send + Sync + 'static>;
 //!
 //! fn add_regexp_function(db: &Connection) -> Result<()> {
@@ -60,9 +61,8 @@ use std::panic::{RefUnwindSafe, UnwindSafe, catch_unwind};
 use std::ptr;
 use std::sync::Arc;
 
-use crate::ffi::{self, sqlite3_context, sqlite3_value};
-
 use crate::error::result_error;
+use crate::ffi::{self, sqlite3_context, sqlite3_value};
 use crate::types::{Assign, FromSql, ToSql, ValueRef, Values};
 use crate::util::{self, free_boxed_value};
 use crate::{Connection, Error, InnerConnection, Name, Result};
@@ -295,6 +295,7 @@ impl<T: ToSql> SqlFnOutput for T {
     fn to_sql(&self, a: Assign) -> Result<SubType> {
         self.to_sql(a).map(|_| None)
     }
+
     #[inline]
     fn into_sql(self, a: Assign) -> Result<SubType> {
         self.into_sql(a).map(|_| None)
@@ -305,6 +306,7 @@ impl<T: ToSql> SqlFnOutput for (T, SubType) {
     fn to_sql(&self, a: Assign) -> Result<SubType> {
         self.0.to_sql(a).map(|_| self.1)
     }
+
     #[inline]
     fn into_sql(self, a: Assign) -> Result<SubType> {
         self.0.into_sql(a).map(|_| self.1)
@@ -319,6 +321,7 @@ impl ToSql for SqlFnArg {
     fn to_sql(&self, a: Assign) -> Result<()> {
         a.assign_arg(self.idx)
     }
+
     fn into_sql(self, a: Assign) -> Result<()> {
         a.assign_arg(self.idx)
     }
@@ -816,7 +819,8 @@ where
 {
     unsafe {
         // Within the xFinal callback, it is customary to set N=0 in calls to
-        // sqlite3_aggregate_context(C,N) so that no pointless memory allocations occur.
+        // sqlite3_aggregate_context(C,N) so that no pointless memory
+        // allocations occur.
         let a: Option<A> = match aggregate_context::<A>(ctx, 0) {
             Some(pac) => {
                 if (*pac).is_null() {
@@ -855,7 +859,8 @@ where
 {
     unsafe {
         // Within the xValue callback, it is customary to set N=0 in calls to
-        // sqlite3_aggregate_context(C,N) so that no pointless memory allocations occur.
+        // sqlite3_aggregate_context(C,N) so that no pointless memory
+        // allocations occur.
         let pac = aggregate_context::<A>(ctx, 0).filter(|&pac| !(*pac).is_null());
 
         let r = catch_unwind(|| {
@@ -873,6 +878,9 @@ where
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::ffi::c_double;
+
+    use regex::Regex;
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -880,8 +888,6 @@ mod test {
     use crate::functions::WindowAggregate;
     use crate::functions::{Aggregate, Context, FunctionFlags};
     use crate::{Connection, Error, Result};
-    use regex::Regex;
-    use std::ffi::c_double;
 
     fn half(ctx: &mut Context<'_>) -> Result<c_double> {
         assert!(!ctx.is_empty());
@@ -951,8 +957,8 @@ mod test {
         Ok(())
     }
 
-    // This implementation of a regexp scalar function uses SQLite's auxiliary data
-    // (https://www.sqlite.org/c3ref/get_auxdata.html) to avoid recompiling the regular
+    // This implementation of a regexp scalar function uses SQLite's auxiliary
+    // data (https://www.sqlite.org/c3ref/get_auxdata.html) to avoid recompiling the regular
     // expression multiple times within one query.
     fn regexp_with_auxiliary(ctx: &mut Context<'_>) -> Result<bool> {
         assert_eq!(ctx.len(), 2, "called with unexpected number of arguments");
@@ -1051,7 +1057,8 @@ mod test {
             [],
             |r| r.get(0),
         )?;
-        // Doesn't actually matter, we'll assert in the function if there's a problem.
+        // Doesn't actually matter, we'll assert in the function if there's a
+        // problem.
         assert!(res);
         Ok(())
     }
@@ -1099,15 +1106,16 @@ mod test {
             Sum,
         )?;
 
-        // sum should return NULL when given no columns (contrast with count below)
+        // sum should return NULL when given no columns (contrast with count
+        // below)
         let no_result = "SELECT my_sum(i) FROM (SELECT 2 AS i WHERE 1 <> 1)";
         assert!(db.one_column::<Option<i64>, _>(no_result, [])?.is_none());
 
         let single_sum = "SELECT my_sum(i) FROM (SELECT 2 AS i UNION ALL SELECT 2)";
         assert_eq!(4, db.one_column::<i64, _>(single_sum, [])?);
 
-        let dual_sum = "SELECT my_sum(i), my_sum(j) FROM (SELECT 2 AS i, 1 AS j UNION ALL SELECT \
-                        2, 1)";
+        let dual_sum =
+            "SELECT my_sum(i), my_sum(j) FROM (SELECT 2 AS i, 1 AS j UNION ALL SELECT 2, 1)";
         let result: (i64, i64) = db.query_row(dual_sum, [], |r| Ok((r.get(0)?, r.get(1)?)))?;
         assert_eq!((4, 2), result);
         Ok(())

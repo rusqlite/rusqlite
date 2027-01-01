@@ -1,6 +1,7 @@
-use super::SmallCString;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+
+use super::SmallCString;
 
 /// Maps parameter names to parameter indices.
 #[derive(Default, Clone, Debug)]
