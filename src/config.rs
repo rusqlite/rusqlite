@@ -3,8 +3,7 @@
 use std::ffi::c_int;
 
 use crate::error::check;
-use crate::ffi;
-use crate::{Connection, Result};
+use crate::{Connection, Result, ffi};
 
 /// Database Connection Configuration Options
 /// See [Database Connection Configuration Options](https://sqlite.org/c3ref/c_dbconfig_enable_fkey.html) for details.
@@ -60,17 +59,20 @@ pub enum DbConfig {
     /// Changes the default order in which tables and indexes are scanned
     SQLITE_DBCONFIG_REVERSE_SCANORDER = 1019, // 3.42.0
     /// Enables or disables the ability of the ATTACH DATABASE SQL command
-    /// to create a new database file if the database filed named in the ATTACH command does not already exist.
+    /// to create a new database file if the database filed named in the ATTACH
+    /// command does not already exist.
     #[cfg(feature = "modern_sqlite")]
     SQLITE_DBCONFIG_ENABLE_ATTACH_CREATE = 1020, // 3.49.0
-    /// Enables or disables the ability of the ATTACH DATABASE SQL command to open a database for writing.
+    /// Enables or disables the ability of the ATTACH DATABASE SQL command to
+    /// open a database for writing.
     #[cfg(feature = "modern_sqlite")]
     SQLITE_DBCONFIG_ENABLE_ATTACH_WRITE = 1021, // 3.49.0
     /// Enables or disables the ability to include comments in SQL text.
     #[cfg(feature = "modern_sqlite")]
     SQLITE_DBCONFIG_ENABLE_COMMENTS = 1022, // 3.49.0
-    // Determines the number of significant digits that SQLite will attempt to preserve
-    // when converting floating point numbers (IEEE 754 "doubles") into text.
+    // Determines the number of significant digits that SQLite will attempt to
+    // preserve when converting floating point numbers (IEEE 754 "doubles") into
+    // text.
     //#[cfg(feature = "modern_sqlite")]
     //SQLITE_DBCONFIG_FP_DIGITS = 1023, // 3.53.0
     /// Enables or disables tracing of the bytecode engine.

@@ -10,11 +10,10 @@ use std::ptr;
 use fallible_streaming_iterator::FallibleStreamingIterator;
 
 use crate::error::{Error, check, error_from_sqlite_code};
-use crate::ffi;
 use crate::hooks::Action;
 use crate::types::ValueRef;
 use crate::util::{from_raw_parts, from_raw_parts_mut};
-use crate::{Connection, MAIN_DB, Name, Result, errmsg_to_string};
+use crate::{Connection, MAIN_DB, Name, Result, errmsg_to_string, ffi};
 
 // https://sqlite.org/session.html
 
@@ -30,14 +29,28 @@ pub struct Session<'conn> {
 
 impl Session<'_> {
     /// Create a new session object
+    ///
+    /// # Safety
+    ///
+    /// It is not possible for an application to register a pre-update hook on a
+    /// database handle that has one or more session objects attached. Nor is it
+    /// possible to create a session object attached to a database handle for
+    /// which a pre-update hook is already defined.
     #[inline]
-    pub fn new(db: &Connection) -> Result<Session<'_>> {
-        Session::new_with_name(db, MAIN_DB)
+    pub unsafe fn new(db: &Connection) -> Result<Session<'_>> {
+        unsafe { Session::new_with_name(db, MAIN_DB) }
     }
 
     /// Create a new session object
+    ///
+    /// # Safety
+    ///
+    /// It is not possible for an application to register a pre-update hook on a
+    /// database handle that has one or more session objects attached. Nor is it
+    /// possible to create a session object attached to a database handle for
+    /// which a pre-update hook is already defined.
     #[inline]
-    pub fn new_with_name<N: Name>(db: &Connection, name: N) -> Result<Session<'_>> {
+    pub unsafe fn new_with_name<N: Name>(db: &Connection, name: N) -> Result<Session<'_>> {
         let name = name.as_cstr()?;
 
         let db = db.db.borrow_mut().db;
@@ -311,7 +324,7 @@ pub struct ChangesetIter<'changeset> {
 impl ChangesetIter<'_> {
     /// Create an iterator on `input`
     #[inline]
-    pub fn start_strm<'input>(input: &'input &mut dyn Read) -> Result<ChangesetIter<'input>> {
+    pub fn start_strm<'input>(input: &'input mut &mut dyn Read) -> Result<ChangesetIter<'input>> {
         let mut it = ptr::null_mut();
         check(unsafe {
             ffi::sqlite3changeset_start_strm(
@@ -347,7 +360,10 @@ impl FallibleStreamingIterator for ChangesetIter<'_> {
                 self.item = None;
                 Ok(())
             }
-            code => Err(error_from_sqlite_code(code, None)),
+            code => {
+                self.item = None;
+                Err(error_from_sqlite_code(code, None))
+            }
         }
     }
 
@@ -794,12 +810,12 @@ unsafe extern "C" fn x_input(p_in: *mut c_void, data: *mut c_void, len: *mut c_i
         let bytes: &mut [u8] = from_raw_parts_mut(data as *mut u8, *len);
         let input = p_in as *mut &mut dyn Read;
         match (*input).read(bytes) {
-            Ok(n) => {
+            Ok(n) if n <= bytes.len() => {
                 *len = n as i32; // TODO Validate: n = 0 may not mean the reader will always no longer be able to
                 // produce bytes.
                 ffi::SQLITE_OK
             }
-            Err(_) => ffi::SQLITE_IOERR_READ, // TODO check if err is a (ru)sqlite Error => propagate
+            _ => ffi::SQLITE_IOERR_READ, // TODO check if err is a (ru)sqlite Error => propagate
         }
     }
 }
@@ -815,19 +831,20 @@ unsafe extern "C" fn x_output(p_out: *mut c_void, data: *const c_void, len: c_in
         let output = p_out as *mut &mut dyn Write;
         match (*output).write_all(bytes) {
             Ok(_) => ffi::SQLITE_OK,
-            Err(_) => ffi::SQLITE_IOERR_WRITE, // TODO check if err is a (ru)sqlite Error => propagate
+            Err(_) => ffi::SQLITE_IOERR_WRITE, /* TODO check if err is a (ru)sqlite Error =>
+                                                * propagate */
         }
     }
 }
 
 #[cfg(all(test, not(miri)))]
 mod test {
-    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-    use wasm_bindgen_test::wasm_bindgen_test as test;
-
-    use fallible_streaming_iterator::FallibleStreamingIterator as _;
     use std::io::Read;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    use fallible_streaming_iterator::FallibleStreamingIterator as _;
+    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+    use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::{Changeset, ChangesetIter, ConflictAction, ConflictType, Session};
     use crate::hooks::Action;
@@ -837,7 +854,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
@@ -853,7 +870,7 @@ mod test {
         )?;
         db.execute_batch("INSERT INTO foo (t) VALUES ('bar');")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         session.attach::<&str>(None)?;
         db.execute("UPDATE foo SET i=100 WHERE t='bar';", [])?;
 
@@ -864,7 +881,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
@@ -903,8 +920,8 @@ mod test {
         assert!(!output.is_empty());
         assert_eq!(14, output.len());
 
-        let input: &mut dyn Read = &mut output.as_slice();
-        let mut iter = ChangesetIter::start_strm(&input)?;
+        let mut input: &mut dyn Read = &mut output.as_slice();
+        let mut iter = ChangesetIter::start_strm(&mut input)?;
         let item = iter.next()?;
         assert!(item.is_some());
         Ok(())
@@ -988,7 +1005,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
@@ -1002,7 +1019,7 @@ mod test {
     fn session_set_enabled() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_enabled());
         session.set_enabled(false);
         assert!(!session.is_enabled());
@@ -1013,7 +1030,7 @@ mod test {
     fn session_set_indirect() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(!session.is_indirect());
         session.set_indirect(true);
         assert!(session.is_indirect());
@@ -1025,7 +1042,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         session.attach::<&str>(None)?;
         session.set_enabled(false);
         let err = session.diff(c"main", c"foo").unwrap_err();

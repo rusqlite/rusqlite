@@ -1,3 +1,8 @@
+#[cfg(feature = "pointer")]
+use std::ffi::CStr;
+use std::ffi::{c_char, c_int, c_uchar, c_void};
+use std::mem;
+
 use crate::Result;
 use crate::error::error_from_handle;
 use crate::ffi::{
@@ -6,13 +11,8 @@ use crate::ffi::{
 };
 #[cfg(any(feature = "functions", feature = "vtab"))]
 use crate::ffi::{sqlite3_context, sqlite3_value};
-
 use crate::pragma::Sql;
 use crate::util::sqlite3_str::Sqlite3Str;
-#[cfg(feature = "pointer")]
-use std::ffi::CStr;
-use std::ffi::{c_char, c_int, c_uchar, c_void};
-use std::mem;
 
 /// `sqlite3_stmt` or `sqlite3_context`
 pub struct Assign<'v>(Inner<'v>);
@@ -22,11 +22,13 @@ impl<'v> Assign<'v> {
     pub(crate) fn stmt(stmt: (*mut sqlite3_stmt, c_int)) -> Self {
         Self(Inner::Stmt(stmt))
     }
+
     #[cfg(any(feature = "functions", feature = "vtab"))]
     #[inline]
     pub(crate) fn ctx(ctx: (*mut sqlite3_context, &'v [*mut sqlite3_value])) -> Self {
         Self(Inner::Ctx(ctx))
     }
+
     #[inline]
     pub(crate) fn pragma(sql: &'v mut Sql) -> Self {
         Self(Inner::Pragma(sql))
@@ -149,6 +151,7 @@ impl Assign<'_> {
             Inner::U => Ok(()),
         }
     }
+
     /// `sqlite3_bind_text64` or `sqlite3_result_text64`
     ///
     /// # Safety
@@ -157,10 +160,12 @@ impl Assign<'_> {
     pub unsafe fn assign_text(self, s: &str, destructor: sqlite3_destructor_type) -> Result<()> {
         unsafe { self.assign_text_slice(s, destructor) }
     }
+
     /// `sqlite3_bind_text64` or `sqlite3_result_text64`
     ///
     /// # Safety
-    /// `t` should be NULL or a pointer to a well-formed UTF8 string of `len` bytes
+    /// `t` should be NULL or a pointer to a well-formed UTF8 string of `len`
+    /// bytes
     pub unsafe fn assign_raw_text(
         self,
         t: *const c_char,
@@ -194,11 +199,13 @@ impl Assign<'_> {
             }
         }
     }
+
     /// Like `assign_text` with `SQLITE_TRANSIENT`
     #[inline]
     pub fn assign_transient_text<T: AsRef<str>>(self, s: T) -> Result<()> {
         unsafe { self.assign_text(s.as_ref(), SQLITE_TRANSIENT()) }
     }
+
     /// Like `assign_text` with a byte slice
     ///
     /// # Safety
@@ -228,6 +235,7 @@ impl Assign<'_> {
     pub unsafe fn assign_blob(self, b: &[u8], destructor: sqlite3_destructor_type) -> Result<()> {
         unsafe { self.assign_raw_blob(b.as_ptr().cast::<c_void>(), b.len() as _, destructor) }
     }
+
     /// `sqlite3_bind_blob64` or `sqlite3_result_blob64`
     ///
     /// # Safety
@@ -260,6 +268,7 @@ impl Assign<'_> {
             }
         }
     }
+
     /// Like `assign_blob` with `SQLITE_TRANSIENT`
     #[inline]
     pub fn assign_transient_blob<T: AsRef<[u8]>>(self, b: T) -> Result<()> {
@@ -301,7 +310,6 @@ impl Assign<'_> {
     /// `sqlite3_bind_pointer` or `sqlite3_result_pointer`
     ///
     /// # Safety
-    ///
     #[cfg(feature = "pointer")]
     pub unsafe fn assign_ptr(
         self,
@@ -360,7 +368,9 @@ fn destroy(ptr: *mut c_void, destructor: sqlite3_destructor_type) {
 mod test {
     use std::ptr;
 
-    use crate::{Result, ffi::SQLITE_TRANSIENT, types::SINK};
+    use crate::Result;
+    use crate::ffi::SQLITE_TRANSIENT;
+    use crate::types::SINK;
 
     #[test]
     fn assign_empty_text() -> Result<()> {

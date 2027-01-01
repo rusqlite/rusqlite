@@ -1,7 +1,8 @@
 //! Run-Time Limits
 
-use crate::{Connection, Result, ffi};
 use std::ffi::c_int;
+
+use crate::{Connection, Result, ffi};
 
 /// Run-Time limit categories, for use with [`Connection::limit`] and
 /// [`Connection::set_limit`].
@@ -45,11 +46,14 @@ pub enum Limit {
     SQLITE_LIMIT_WORKER_THREADS = ffi::SQLITE_LIMIT_WORKER_THREADS,
     /// The maximum depth of the parse tree on any expression.
     SQLITE_LIMIT_PARSER_DEPTH = 12, // 3.53.0
-    /// The maximum number of objects (tables, indexes, triggers, and views) defined by the database schema.
+    /// The maximum number of objects (tables, indexes, triggers, and views)
+    /// defined by the database schema.
     SQLITE_LIMIT_SCHEMA = 13, // 3.54.0
-    /// The maximum number of SQL statements that can be contained within a single trigger.
+    /// The maximum number of SQL statements that can be contained within a
+    /// single trigger.
     SQLITE_LIMIT_TRIGGER_STEPS = 14, // 3.54.0
-    /// The maximum number of common table expressions (CTEs) allowed in a single SQL statements.
+    /// The maximum number of common table expressions (CTEs) allowed in a
+    /// single SQL statements.
     SQLITE_LIMIT_CTES = 15, // 3.55.0
     /// Only used for testing
     #[cfg(test)]

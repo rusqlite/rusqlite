@@ -5,14 +5,15 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 #[cfg(feature = "vtab")]
 #[test]
 fn test_dummy_module() -> rusqlite::Result<()> {
+    use std::borrow::Cow;
+    use std::ffi::CStr;
+    use std::os::raw::c_int;
+
     use rusqlite::vtab::{
         Context, Filters, IndexInfo, Module, VTab, VTabConnection, VTabCursor, sqlite3_vtab,
         sqlite3_vtab_cursor,
     };
     use rusqlite::{Connection, Result, version_number};
-    use std::borrow::Cow;
-    use std::ffi::CStr;
-    use std::os::raw::c_int;
 
     const MODULE: Module<DummyTab> = Module::eponymous_only_module();
 

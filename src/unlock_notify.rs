@@ -86,13 +86,13 @@ pub unsafe fn wait_for_unlock_notify(db: *mut ffi::sqlite3) -> c_int {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::sync::mpsc::sync_channel;
+    use std::{thread, time};
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, OpenFlags, Result, Transaction, TransactionBehavior};
-    use std::sync::mpsc::sync_channel;
-    use std::thread;
-    use std::time;
 
     #[cfg_attr(
         all(target_family = "wasm", target_os = "unknown"),

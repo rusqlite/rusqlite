@@ -1,11 +1,9 @@
-use crate::types::FromSqlError;
-use crate::types::Type;
-use crate::{Result, errmsg_to_string, ffi};
-use std::error;
 use std::ffi::{NulError, c_char, c_int};
-use std::fmt;
 use std::path::PathBuf;
-use std::str;
+use std::{error, fmt, str};
+
+use crate::types::{FromSqlError, Type};
+use crate::{Result, errmsg_to_string, ffi};
 
 // Just to keep MSRV low
 macro_rules! cfg_select {
@@ -93,8 +91,10 @@ pub enum Error {
     StatementChangedRows(usize),
 
     /// Error returned by:
-    /// - [`functions::Context::get`](crate::functions::Context::get) when the function argument cannot be converted to the requested type.
-    /// - or [`vtab::Values::get`](crate::vtab::Values::get) when the filter argument cannot be converted to the requested type.
+    /// - [`functions::Context::get`](crate::functions::Context::get) when the
+    ///   function argument cannot be converted to the requested type.
+    /// - or [`vtab::Values::get`](crate::vtab::Values::get) when the filter
+    ///   argument cannot be converted to the requested type.
     #[cfg(any(feature = "functions", feature = "vtab"))]
     InvalidParameterType(usize, Type),
 
@@ -154,8 +154,8 @@ pub enum Error {
     /// Loadable extension initialization error
     #[cfg(feature = "loadable_extension")]
     InitError(ffi::InitError),
-    /// Error when the schema of a particular database is requested, but the index
-    /// is out of range.
+    /// Error when the schema of a particular database is requested, but the
+    /// index is out of range.
     InvalidDatabaseIndex(usize),
     /// Pointer passed to SQLite
     #[cfg(feature = "pointer")]
@@ -250,8 +250,8 @@ const UNKNOWN_COLUMN: usize = usize::MAX;
 impl From<FromSqlError> for Error {
     #[cold]
     fn from(err: FromSqlError) -> Self {
-        // The error type requires index and type fields, but they aren't known in this
-        // context.
+        // The error type requires index and type fields, but they aren't known
+        // in this context.
         match err {
             FromSqlError::OutOfRange(val) => Self::IntegralValueOutOfRange(UNKNOWN_COLUMN, val),
             FromSqlError::InvalidBlobSize { .. } => {
@@ -599,7 +599,8 @@ pub unsafe fn result_error<T>(
                     }
                     code => {
                         if let Some(s) = s {
-                            // sqlite3_result_error() resets the error code to SQLITE_ERROR.
+                            // sqlite3_result_error() resets the error code to
+                            // SQLITE_ERROR.
                             ffi::sqlite3_result_error(
                                 ctx,
                                 s.as_ptr().cast::<c_char>(),

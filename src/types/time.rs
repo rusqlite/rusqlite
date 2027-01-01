@@ -9,19 +9,21 @@
 //!  - Format 8: "HH:MM"
 //!
 //! without an explicit second value will assume 0 seconds.
-//! Time String that contain an optional timezone without an explicit date are unsupported.
-//! All other assumptions described in [Time Values](https://sqlite.org/lang_datefunc.html#time_values) section are unsupported.
+//! Time String that contain an optional timezone without an explicit date are
+//! unsupported. All other assumptions described in [Time Values](https://sqlite.org/lang_datefunc.html#time_values) section are unsupported.
 
-use crate::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Type, ValueRef};
-use crate::{Error, Result};
 use time::format_description::FormatItem;
 use time::macros::format_description;
 use time::parsing::Parsed;
 use time::{Date, OffsetDateTime, PrimitiveDateTime, Time, UtcDateTime};
 
+use crate::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Type, ValueRef};
+use crate::{Error, Result};
+
 const OFFSET_DATE_TIME_ENCODING: &[FormatItem<'_>] = format_description!(
     version = 2,
-    "[year]-[month]-[day] [hour]:[minute]:[second].[subsecond][offset_hour sign:mandatory]:[offset_minute]"
+    "[year]-[month]-[day] [hour]:[minute]:[second].[subsecond][offset_hour \
+     sign:mandatory]:[offset_minute]"
 );
 const PRIMITIVE_DATE_TIME_ENCODING: &[FormatItem<'_>] = format_description!(
     version = 2,
@@ -37,19 +39,23 @@ const TIME_FORMAT: &[FormatItem<'_>] = format_description!(
 );
 const PRIMITIVE_DATE_TIME_FORMAT: &[FormatItem<'_>] = format_description!(
     version = 2,
-    "[year]-[month]-[day][first [ ][T]][hour]:[minute][optional [:[second][optional [.[subsecond]]]]]"
+    "[year]-[month]-[day][first [ ][T]][hour]:[minute][optional [:[second][optional \
+     [.[subsecond]]]]]"
 );
 const UTC_DATE_TIME_FORMAT: &[FormatItem<'_>] = format_description!(
     version = 2,
-    "[year]-[month]-[day][first [ ][T]][hour]:[minute][optional [:[second][optional [.[subsecond]]]]][optional [Z]]"
+    "[year]-[month]-[day][first [ ][T]][hour]:[minute][optional [:[second][optional \
+     [.[subsecond]]]]][optional [Z]]"
 );
 const OFFSET_DATE_TIME_FORMAT: &[FormatItem<'_>] = format_description!(
     version = 2,
-    "[year]-[month]-[day][first [ ][T]][hour]:[minute][optional [:[second][optional [.[subsecond]]]]][offset_hour sign:mandatory]:[offset_minute]"
+    "[year]-[month]-[day][first [ ][T]][hour]:[minute][optional [:[second][optional \
+     [.[subsecond]]]]][offset_hour sign:mandatory]:[offset_minute]"
 );
 const LEGACY_DATE_TIME_FORMAT: &[FormatItem<'_>] = format_description!(
     version = 2,
-    "[year]-[month]-[day] [hour]:[minute]:[second]:[subsecond] [offset_hour sign:mandatory]:[offset_minute]"
+    "[year]-[month]-[day] [hour]:[minute]:[second]:[subsecond] [offset_hour \
+     sign:mandatory]:[offset_minute]"
 );
 
 /// `OffsetDatetime` => RFC3339 format ("YYYY-MM-DD HH:MM:SS.SSS[+-]HH:MM")
@@ -135,7 +141,8 @@ impl FromSql for Time {
     }
 }
 
-/// ISO 8601 combined date and time without timezone => "YYYY-MM-DD HH:MM:SS.SSS"
+/// ISO 8601 combined date and time without timezone => "YYYY-MM-DD
+/// HH:MM:SS.SSS"
 impl ToSql for PrimitiveDateTime {
     #[inline]
     fn to_sql(&self, a: Assign) -> Result<()> {
@@ -184,12 +191,12 @@ impl FromSql for UtcDateTime {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use time::macros::{date, datetime, time, utc_datetime};
+    use time::{Date, OffsetDateTime, PrimitiveDateTime, Time, UtcDateTime};
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::{Connection, Result, ToSql};
-    use time::macros::{date, datetime, time, utc_datetime};
-    use time::{Date, OffsetDateTime, PrimitiveDateTime, Time, UtcDateTime};
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
@@ -491,7 +498,8 @@ mod test {
     fn test_param<P: ToSql>(p: P) -> Result<()> {
         let db = checked_memory_handle()?;
         let result: Result<bool> = db.one_column(
-            "SELECT 1 WHERE ?1 BETWEEN datetime('now', '-1 minute') AND datetime('now', '+1 minute')",
+            "SELECT 1 WHERE ?1 BETWEEN datetime('now', '-1 minute') AND datetime('now', '+1 \
+             minute')",
             [p],
         );
         result?;

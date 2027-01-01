@@ -382,7 +382,8 @@ impl Statement<'_> {
     /// Convenience method to execute a query that is expected to return exactly
     /// one row.
     ///
-    /// Returns `Err(QueryReturnedMoreThanOneRow)` if the query returns more than one row.
+    /// Returns `Err(QueryReturnedMoreThanOneRow)` if the query returns more
+    /// than one row.
     ///
     /// Returns `Err(QueryReturnedNoRows)` if no results are returned. If the
     /// query truly is optional, you can call
@@ -750,9 +751,10 @@ impl Statement<'_> {
             ffi::SQLITE_TEXT => {
                 let s = unsafe {
                     // Quoting from "Using SQLite" book:
-                    // To avoid problems, an application should first extract the desired type using
-                    // a sqlite3_column_xxx() function, and then call the
-                    // appropriate sqlite3_column_bytes() function.
+                    // To avoid problems, an application should first extract
+                    // the desired type using a sqlite3_column_xxx() function,
+                    // and then call the appropriate sqlite3_column_bytes()
+                    // function.
                     let text = ffi::sqlite3_column_text(raw, col as c_int);
                     let len = ffi::sqlite3_column_bytes(raw, col as c_int);
                     assert!(
@@ -783,8 +785,8 @@ impl Statement<'_> {
                     );
                     ValueRef::Blob(unsafe { from_raw_parts(blob.cast::<u8>(), len) })
                 } else {
-                    // The return value from sqlite3_column_blob() for a zero-length BLOB
-                    // is a NULL pointer.
+                    // The return value from sqlite3_column_blob() for a
+                    // zero-length BLOB is a NULL pointer.
                     ValueRef::Blob(&[])
                 }
             }
@@ -892,8 +894,8 @@ mod test {
     #[test]
     fn test_stmt_execute_named() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = "CREATE TABLE test (id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, flag \
-                   INTEGER)";
+        let sql =
+            "CREATE TABLE test (id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, flag INTEGER)";
         db.execute_batch(sql)?;
 
         let mut stmt = db.prepare("INSERT INTO test (name) VALUES (:name)")?;
@@ -1336,7 +1338,10 @@ mod test {
         use crate::error::assert_fk_error;
         let db = Connection::open_in_memory()?;
         db.pragma_update(None, "foreign_keys", true)?;
-        db.execute_batch("CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) DEFERRABLE INITIALLY DEFERRED);")?;
+        db.execute_batch(
+            "CREATE TABLE r(n INTEGER PRIMARY KEY NOT NULL); CREATE TABLE f(n REFERENCES r(n) \
+             DEFERRABLE INITIALLY DEFERRED);",
+        )?;
         let mut stmt = db.prepare("INSERT INTO f VALUES (0) RETURNING n")?;
         assert_fk_error(stmt.exists([]).map(|_| ()));
         assert_fk_error(stmt.query_row([], |_| Ok(())));

@@ -1,9 +1,10 @@
 #[cfg(all(feature = "bundled", not(feature = "loadable_extension")))]
 #[test]
 fn auto_ext() -> rusqlite::Result<()> {
+    use std::os::raw::{c_char, c_int};
+
     use rusqlite::auto_extension::*;
     use rusqlite::{Connection, Error, Result, ffi};
-    use std::os::raw::{c_char, c_int};
 
     fn test_ok(_: Connection) -> Result<()> {
         Ok(())

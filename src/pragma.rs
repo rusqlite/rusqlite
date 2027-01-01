@@ -2,9 +2,8 @@
 
 use std::ops::Deref;
 
-use crate::ffi;
 use crate::types::{Assign, FromSql, ToSql};
-use crate::{Connection, Result, Row};
+use crate::{Connection, Result, Row, ffi};
 
 pub struct Sql {
     buf: String,
@@ -156,6 +155,7 @@ impl Connection {
         query.push_pragma(self, schema_name, pragma_name)?;
         self.one_column(&query, [])
     }
+
     /// Query the current value of `pragma_name`.
     ///
     /// Some pragmas will return multiple rows/values which cannot be retrieved
@@ -465,7 +465,8 @@ mod test {
         feature = "extra_check"
     ))]
     fn invalid_pragma() -> Result<()> {
-        use crate::{error::error_from_sqlite_code, ffi};
+        use crate::error::error_from_sqlite_code;
+        use crate::ffi;
         let db = Connection::open_in_memory()?;
         let err = db.pragma_update(None, "boom", "1").unwrap_err();
         assert_eq!(

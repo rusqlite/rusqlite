@@ -4,9 +4,8 @@ use std::ffi::c_int;
 use std::ptr;
 
 use crate::error::decode_result_raw;
-use crate::ffi;
 use crate::inner_connection::InnerConnection;
-use crate::{Connection, Name, Result};
+use crate::{Connection, Name, Result, ffi};
 
 /// Checkpoint mode
 #[derive(Clone, Copy, Default)]
@@ -28,13 +27,18 @@ pub enum CheckpointMode {
 }
 
 impl Connection {
-    /// Runs a checkpoint operation on database `db_name` in the specified `mode`. Status information is returned back into integers:
-    /// - the total number of frames in the log file
-    ///   or to -1 if the checkpoint could not run because of an error or because the database is not in WAL mode.
-    /// - the total number of checkpointed frames in the log file (including any that were already checkpointed before the function was called)
-    ///   or to -1 if the checkpoint could not run due to an error or because the database is not in WAL mode.
+    /// Runs a checkpoint operation on database `db_name` in the specified
+    /// `mode`. Status information is returned back into integers:
+    /// - the total number of frames in the log file or to -1 if the checkpoint
+    ///   could not run because of an error or because the database is not in
+    ///   WAL mode.
+    /// - the total number of checkpointed frames in the log file (including any
+    ///   that were already checkpointed before the function was called) or to
+    ///   -1 if the checkpoint could not run due to an error or because the
+    ///   database is not in WAL mode.
     ///
-    /// If parameter `db_name` is `None`, then the specified operation is attempted on all WAL databases attached to database connection.
+    /// If parameter `db_name` is `None`, then the specified operation is
+    /// attempted on all WAL databases attached to database connection.
     pub fn wal_checkpoint_v2<N: Name>(
         &self,
         db_name: Option<N>,
@@ -72,10 +76,11 @@ impl InnerConnection {
 
 #[cfg(all(test, not(miri)))]
 mod test {
-    use super::CheckpointMode;
-    use crate::{Connection, DEFAULT_NAME, Result};
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
+
+    use super::CheckpointMode;
+    use crate::{Connection, DEFAULT_NAME, Result};
 
     #[cfg_attr(
         all(target_family = "wasm", target_os = "unknown"),

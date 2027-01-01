@@ -80,8 +80,9 @@ bitflags::bitflags! {
 /// Trace event
 #[non_exhaustive]
 pub enum TraceEvent<'s> {
-    /// when a prepared statement first begins running and possibly at other times during the execution
-    /// of the prepared statement, such as at the start of each trigger subprogram
+    /// when a prepared statement first begins running and possibly at other
+    /// times during the execution of the prepared statement, such as at the
+    /// start of each trigger subprogram
     Stmt(StmtRef<'s>, &'s str),
     /// when the statement finishes
     Profile(StmtRef<'s>, Duration),
@@ -149,7 +150,12 @@ impl ConnRef<'_> {
 
 impl Connection {
     /// Register or clear a trace callback function
-    pub fn trace_v2<F>(&mut self, mask: TraceEventCodes, trace_fn: Option<F>) -> Result<()>
+    ///
+    /// # Safety
+    ///
+    /// The trace callback should not take any actions which modify the database
+    /// connection that invoked the trace callback.
+    pub unsafe fn trace_v2<F>(&mut self, mask: TraceEventCodes, trace_fn: Option<F>) -> Result<()>
     where
         F: FnMut(TraceEvent<'_>) + Send + 'static,
     {
@@ -192,8 +198,10 @@ impl Connection {
                         _ => {}
                     }
                 }));
-                // The integer return value from the callback is currently ignored, though this may change in future releases.
-                // Callback implementations should return zero to ensure future compatibility.
+                // The integer return value from the callback is currently
+                // ignored, though this may change in future releases.
+                // Callback implementations should return zero to ensure future
+                // compatibility.
                 ffi::SQLITE_OK
             }
         }
@@ -219,10 +227,10 @@ impl Connection {
 #[cfg(all(test, not(miri)))]
 mod test {
     use std::cell::RefCell;
+    use std::time::Duration;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
-
-    use std::time::Duration;
 
     use super::{TraceEvent, TraceEventCodes};
     use crate::{Connection, Result};
@@ -233,41 +241,44 @@ mod test {
         use std::cmp::Ordering;
 
         let mut db = Connection::open_in_memory()?;
-        db.trace_v2(
-            TraceEventCodes::all(),
-            Some(|e: TraceEvent<'_>| match e {
-                TraceEvent::Stmt(s, sql) => {
-                    assert_eq!(s.sql(), sql);
-                }
-                TraceEvent::Profile(s, d) => {
-                    assert_eq!(s.get_status(crate::StatementStatus::Sort), 0);
-                    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-                    assert_eq!(d.cmp(&Duration::ZERO), Ordering::Greater);
-                    // Timers on the web are not very accurate
-                    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-                    std::assert_matches!(
-                        d.cmp(&Duration::ZERO),
-                        Ordering::Equal | Ordering::Greater
-                    );
-                }
-                TraceEvent::Row(s) => {
-                    assert_eq!(s.expanded_sql().as_deref(), Some(s.sql().borrow()));
-                }
-                TraceEvent::Close(db) => {
-                    assert!(db.is_autocommit());
-                    // https://www.sqlite.org/c3ref/db_filename.html
-                    // if database N is a temporary or in-memory database,
-                    // then this function will return either a NULL pointer or an empty string.
-                    assert!(db.db_filename().is_none_or(|s| s.is_empty()));
-                }
-            }),
-        )?;
+        unsafe {
+            db.trace_v2(
+                TraceEventCodes::all(),
+                Some(|e: TraceEvent<'_>| match e {
+                    TraceEvent::Stmt(s, sql) => {
+                        assert_eq!(s.sql(), sql);
+                    }
+                    TraceEvent::Profile(s, d) => {
+                        assert_eq!(s.get_status(crate::StatementStatus::Sort), 0);
+                        #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+                        assert_eq!(d.cmp(&Duration::ZERO), Ordering::Greater);
+                        // Timers on the web are not very accurate
+                        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+                        std::assert_matches!(
+                            d.cmp(&Duration::ZERO),
+                            Ordering::Equal | Ordering::Greater
+                        );
+                    }
+                    TraceEvent::Row(s) => {
+                        assert_eq!(s.expanded_sql().as_deref(), Some(s.sql().borrow()));
+                    }
+                    TraceEvent::Close(db) => {
+                        assert!(db.is_autocommit());
+                        // https://www.sqlite.org/c3ref/db_filename.html
+                        // if database N is a temporary or in-memory database,
+                        // then this function will return either a NULL pointer
+                        // or an empty string.
+                        assert!(db.db_filename().is_none_or(|s| s.is_empty()));
+                    }
+                }),
+            )?;
+        }
 
         db.one_column::<u32, _>("PRAGMA user_version", [])?;
         drop(db);
 
         let mut db = Connection::open_in_memory()?;
-        db.trace_v2(TraceEventCodes::empty(), None::<fn(TraceEvent<'_>)>)
+        unsafe { db.trace_v2(TraceEventCodes::empty(), None::<fn(TraceEvent<'_>)>) }
     }
 
     #[test]
@@ -279,14 +290,16 @@ mod test {
         db.execute_batch(sql)?;
         let rowid = db.last_insert_rowid();
 
-        db.trace_v2(
-            TraceEventCodes::SQLITE_TRACE_ROW,
-            Some(|e: TraceEvent<'_>| {
-                if let TraceEvent::Row(s) = e {
-                    assert_eq!(s.sql(), "");
-                }
-            }),
-        )?;
+        unsafe {
+            db.trace_v2(
+                TraceEventCodes::SQLITE_TRACE_ROW,
+                Some(|e: TraceEvent<'_>| {
+                    if let TraceEvent::Row(s) = e {
+                        assert_eq!(s.sql(), "");
+                    }
+                }),
+            )?;
+        }
         db.blob_open(crate::MAIN_DB, c"test", c"content", rowid, true)?;
 
         Ok(())
@@ -300,7 +313,7 @@ mod test {
         }
         CONN.with_borrow_mut(|c| c.replace(Connection::open_in_memory().unwrap()));
         let budget: Vec<u8> = vec![0];
-        CONN.with_borrow_mut(|c| {
+        CONN.with_borrow_mut(|c| unsafe {
             c.as_mut()
                 .unwrap()
                 .trace_v2(

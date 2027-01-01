@@ -1,8 +1,6 @@
-use core::error;
-use core::ffi::CStr;
-use core::ffi::c_int;
-use core::fmt;
+use core::ffi::{CStr, c_int};
 use core::num::NonZeroI32;
+use core::{error, fmt};
 
 /// Error Codes
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

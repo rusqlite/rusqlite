@@ -30,12 +30,11 @@ use std::borrow::Cow;
 use std::ffi::{CStr, c_int};
 use std::rc::Rc;
 
-use crate::ffi;
 use crate::types::{Assign, ToSql, Value};
 use crate::vtab::{
     Context, Filters, IndexConstraintOp, IndexInfo, Module, VTab, VTabConnection, VTabCursor,
 };
-use crate::{Connection, Error, Result};
+use crate::{Connection, Error, Result, ffi};
 
 // http://sqlite.org/bindptr.html
 
@@ -125,7 +124,8 @@ unsafe impl VTab for ArrayTab {
             info.set_estimated_rows(2_147_483_647);
             info.set_idx_num(0);
         }
-        // If sqlite wants ORDER BY rowid, tell it we've already done that, so it doesn't sort.
+        // If sqlite wants ORDER BY rowid, tell it we've already done that, so
+        // it doesn't sort.
         if info.num_of_order_by() == 1
             && let Some(o) = info.order_bys().next()
             && o.column() == -1
@@ -207,13 +207,14 @@ unsafe impl VTabCursor for ArrayTabCursor<'_> {
 
 #[cfg(all(test, not(miri)))]
 mod test {
+    use std::rc::Rc;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use crate::types::Value;
     use crate::vtab::array;
     use crate::{Connection, Result};
-    use std::rc::Rc;
 
     #[test]
     fn test_array_module() -> Result<()> {

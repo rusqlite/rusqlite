@@ -1,8 +1,9 @@
-use super::{Value, ValueRef};
 use std::borrow::Cow;
 use std::error::Error;
 use std::fmt;
 use std::str::Utf8Error;
+
+use super::{Value, ValueRef};
 
 /// Enum listing possible errors from [`FromSql`] trait.
 #[derive(Debug)]
@@ -35,10 +36,10 @@ pub enum FromSqlError {
 impl FromSqlError {
     /// Converts an arbitrary error type to [`FromSqlError`].
     ///
-    /// This is a convenience function that boxes and unsizes the error type. It's main purpose is
-    /// to be usable in the `map_err` method. So instead of
-    /// `result.map_err(|error| FromSqlError::Other(Box::new(error))` you can write
-    /// `result.map_err(FromSqlError::other)`.
+    /// This is a convenience function that boxes and unsizes the error type.
+    /// It's main purpose is to be usable in the `map_err` method. So instead of
+    /// `result.map_err(|error| FromSqlError::Other(Box::new(error))` you can
+    /// write `result.map_err(FromSqlError::other)`.
     pub fn other<E: Error + Send + Sync + 'static>(error: E) -> Self {
         Self::Other(Box::new(error))
     }
@@ -313,14 +314,15 @@ impl FromSql for Value {
 
 #[cfg(test)]
 mod test {
+    use std::borrow::Cow;
+    use std::rc::Rc;
+    use std::sync::Arc;
+
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     use super::{FromSql, FromSqlError};
     use crate::{Connection, Error, Result};
-    use std::borrow::Cow;
-    use std::rc::Rc;
-    use std::sync::Arc;
 
     #[test]
     #[cfg_attr(miri, ignore)]
