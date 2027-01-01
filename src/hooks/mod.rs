@@ -339,22 +339,32 @@ impl Authorization {
 }
 
 impl Connection {
-    /// Register a callback function to be invoked whenever
-    /// a transaction is committed.
+    /// Register a callback function to be invoked whenever a transaction is
+    /// committed.
     ///
     /// The callback returns `true` to rollback.
+    ///
+    /// # Safety
+    ///
+    /// The callback implementation must not do anything that will modify the
+    /// database connection that invoked the callback.
     #[inline]
-    pub fn commit_hook<F>(&mut self, hook: Option<F>) -> Result<()>
+    pub unsafe fn commit_hook<F>(&mut self, hook: Option<F>) -> Result<()>
     where
         F: FnMut() -> bool + Send + 'static,
     {
         self.db.borrow_mut().commit_hook(hook)
     }
 
-    /// Register a callback function to be invoked whenever
-    /// a transaction is rolled back.
+    /// Register a callback function to be invoked whenever a transaction is
+    /// rolled back.
+    ///
+    /// # Safety
+    ///
+    /// The callback implementation must not do anything that will modify the
+    /// database connection that invoked the callback.
     #[inline]
-    pub fn rollback_hook<F>(&mut self, hook: Option<F>) -> Result<()>
+    pub unsafe fn rollback_hook<F>(&mut self, hook: Option<F>) -> Result<()>
     where
         F: FnMut() + Send + 'static,
     {
@@ -371,8 +381,13 @@ impl Connection {
     /// - the name of the database ("main", "temp", ...),
     /// - the name of the table that is updated,
     /// - the ROWID of the row that is updated.
+    ///
+    /// # Safety
+    ///
+    /// The update hook implementation must not do anything that will modify the
+    /// database connection that invoked the update hook.
     #[inline]
-    pub fn update_hook<F>(&mut self, hook: Option<F>) -> Result<()>
+    pub unsafe fn update_hook<F>(&mut self, hook: Option<F>) -> Result<()>
     where
         F: FnMut(Action, &str, &str, i64) + Send + 'static,
     {
@@ -388,7 +403,13 @@ impl Connection {
     /// `sqlite3_wal_autocheckpoint()` interface and the `wal_autocheckpoint`
     /// pragma both invoke `sqlite3_wal_hook()` and will overwrite any prior
     /// `sqlite3_wal_hook()` settings.
-    pub fn wal_hook<F>(&mut self, hook: Option<F>) -> Result<()>
+    ///
+    /// # Safety
+    ///
+    /// The wal hook implementation must not do anything that will modify the
+    /// database connection that invoked the wal hook except checkpoint the
+    /// database.
+    pub unsafe fn wal_hook<F>(&mut self, hook: Option<F>) -> Result<()>
     where
         F: FnMut(&mut Wal, c_int) -> Result<()> + Send + 'static,
     {
@@ -439,7 +460,12 @@ impl Connection {
     /// is disabled.
     ///
     /// If the progress callback returns `true`, the operation is interrupted.
-    pub fn progress_handler<F>(&mut self, num_ops: c_int, handler: Option<F>) -> Result<()>
+    ///
+    /// # Safety
+    ///
+    /// The progress handler callback must not do anything that will modify the
+    /// database connection that invoked the progress handler.
+    pub unsafe fn progress_handler<F>(&mut self, num_ops: c_int, handler: Option<F>) -> Result<()>
     where
         F: FnMut() -> bool + Send + 'static,
     {
@@ -448,8 +474,13 @@ impl Connection {
 
     /// Register an authorizer callback that's invoked
     /// as a statement is being prepared.
+    ///
+    /// # Safety
+    ///
+    /// The authorizer callback must not do anything that will modify the
+    /// database connection that invoked the authorizer callback.
     #[inline]
-    pub fn authorizer<F>(&mut self, hook: Option<F>) -> Result<()>
+    pub unsafe fn authorizer<F>(&mut self, hook: Option<F>) -> Result<()>
     where
         F: for<'r> FnMut(AuthContext<'r>) -> Authorization + Send + 'static,
     {
@@ -787,10 +818,12 @@ mod test {
         let mut db = Connection::open_in_memory()?;
 
         static CALLED: AtomicBool = AtomicBool::new(false);
-        db.commit_hook(Some(|| {
-            CALLED.store(true, Ordering::Relaxed);
-            false
-        }))?;
+        unsafe {
+            db.commit_hook(Some(|| {
+                CALLED.store(true, Ordering::Relaxed);
+                false
+            }))?;
+        }
         db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
@@ -802,10 +835,12 @@ mod test {
 
         let mut db = Connection::open_in_memory()?;
         let captured = 42;
-        db.commit_hook(Some(move || {
-            SEEN.store(captured, Ordering::Relaxed);
-            false
-        }))?;
+        unsafe {
+            db.commit_hook(Some(move || {
+                SEEN.store(captured, Ordering::Relaxed);
+                false
+            }))?;
+        }
         db.execute_batch("CREATE TABLE foo (t TEXT);")?;
         assert_eq!(42, SEEN.load(Ordering::Relaxed));
         Ok(())
@@ -819,7 +854,9 @@ mod test {
             true
         }
 
-        db.commit_hook(Some(hook))?;
+        unsafe {
+            db.commit_hook(Some(hook))?;
+        }
         db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")
             .unwrap_err();
         Ok(())
@@ -830,9 +867,11 @@ mod test {
         let mut db = Connection::open_in_memory()?;
 
         static CALLED: AtomicBool = AtomicBool::new(false);
-        db.rollback_hook(Some(|| {
-            CALLED.store(true, Ordering::Relaxed);
-        }))?;
+        unsafe {
+            db.rollback_hook(Some(|| {
+                CALLED.store(true, Ordering::Relaxed);
+            }))?;
+        }
         db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); ROLLBACK;")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
@@ -843,13 +882,15 @@ mod test {
         let mut db = Connection::open_in_memory()?;
 
         static CALLED: AtomicBool = AtomicBool::new(false);
-        db.update_hook(Some(|action, db: &str, tbl: &str, row_id| {
-            assert_eq!(Action::SQLITE_INSERT, action);
-            assert_eq!("main", db);
-            assert_eq!("foo", tbl);
-            assert_eq!(1, row_id);
-            CALLED.store(true, Ordering::Relaxed);
-        }))?;
+        unsafe {
+            db.update_hook(Some(|action, db: &str, tbl: &str, row_id| {
+                assert_eq!(Action::SQLITE_INSERT, action);
+                assert_eq!("main", db);
+                assert_eq!("foo", tbl);
+                assert_eq!(1, row_id);
+                CALLED.store(true, Ordering::Relaxed);
+            }))?;
+        }
         db.execute_batch("CREATE TABLE foo (t TEXT)")?;
         db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
         assert!(CALLED.load(Ordering::Relaxed));
@@ -861,13 +902,15 @@ mod test {
         let mut db = Connection::open_in_memory()?;
 
         static CALLED: AtomicBool = AtomicBool::new(false);
-        db.progress_handler(
-            1,
-            Some(|| {
-                CALLED.store(true, Ordering::Relaxed);
-                false
-            }),
-        )?;
+        unsafe {
+            db.progress_handler(
+                1,
+                Some(|| {
+                    CALLED.store(true, Ordering::Relaxed);
+                    false
+                }),
+            )?;
+        }
         db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
@@ -881,7 +924,9 @@ mod test {
             true
         }
 
-        db.progress_handler(1, Some(handler))?;
+        unsafe {
+            db.progress_handler(1, Some(handler))?;
+        }
         db.execute_batch("BEGIN; CREATE TABLE foo (t TEXT); COMMIT;")
             .unwrap_err();
         Ok(())
@@ -908,7 +953,9 @@ mod test {
             _ => Authorization::Allow,
         };
 
-        db.authorizer(Some(authorizer))?;
+        unsafe {
+            db.authorizer(Some(authorizer))?;
+        }
         db.execute_batch(
             "BEGIN TRANSACTION; INSERT INTO foo VALUES ('pub txt', 'priv txt'); COMMIT;",
         )?;
@@ -924,7 +971,9 @@ mod test {
         db.execute_batch("DETACH 'me' || 'm'").unwrap_err();
         db.execute_batch("DETACH 'mem'")?;
 
-        db.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)?;
+        unsafe {
+            db.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)?;
+        }
         db.pragma_update(None, "user_version", 1)?; // Disallowed by first authorizer, but it's now removed.
 
         Ok(())
@@ -945,25 +994,29 @@ mod test {
         assert_eq!(journal_mode, "wal");
 
         static CALLED: AtomicBool = AtomicBool::new(false);
-        db.wal_hook(Some(|wal: &'_ mut Wal, pages| {
-            assert_eq!(wal.name(), MAIN_DB);
-            assert!(pages > 0);
-            CALLED.swap(true, Ordering::Relaxed);
-            wal.checkpoint()
-        }))?;
+        unsafe {
+            db.wal_hook(Some(|wal: &'_ mut Wal, pages| {
+                assert_eq!(wal.name(), MAIN_DB);
+                assert!(pages > 0);
+                CALLED.swap(true, Ordering::Relaxed);
+                wal.checkpoint()
+            }))?;
+        }
         db.execute_batch("CREATE TABLE x(c);")?;
         assert!(CALLED.load(Ordering::Relaxed));
 
-        db.wal_hook(Some(|wal: &'_ mut Wal, pages| {
-            assert!(pages > 0);
-            let (log, ckpt) = wal.checkpoint_v2(super::CheckpointMode::TRUNCATE)?;
-            assert_eq!(log, 0);
-            assert_eq!(ckpt, 0);
-            Ok(())
-        }))?;
+        unsafe {
+            db.wal_hook(Some(|wal: &'_ mut Wal, pages| {
+                assert!(pages > 0);
+                let (log, ckpt) = wal.checkpoint_v2(super::CheckpointMode::TRUNCATE)?;
+                assert_eq!(log, 0);
+                assert_eq!(ckpt, 0);
+                Ok(())
+            }))?;
+        }
         db.execute_batch("CREATE TABLE y(c);")?;
 
-        db.wal_hook(None::<fn(&mut Wal, std::ffi::c_int) -> Result<()>>)
+        unsafe { db.wal_hook(None::<fn(&mut Wal, std::ffi::c_int) -> Result<()>>) }
     }
 
     #[test]
@@ -972,10 +1025,12 @@ mod test {
 
         static CALLED: AtomicBool = AtomicBool::new(false);
         CALLED.store(false, Ordering::Relaxed);
-        conn.commit_hook(Some(|| {
-            CALLED.store(true, Ordering::Relaxed);
-            false
-        }))?;
+        unsafe {
+            conn.commit_hook(Some(|| {
+                CALLED.store(true, Ordering::Relaxed);
+                false
+            }))?;
+        }
 
         let non_owning_conn = unsafe { Connection::from_handle(conn.handle()) }?;
         drop(non_owning_conn);

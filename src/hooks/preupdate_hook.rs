@@ -129,8 +129,13 @@ impl Connection {
     /// - the name of the table that is updated,
     /// - a variant of the PreUpdateCase enum which allows access to extra
     ///   functions depending on whether it's an update, delete or insert.
+    ///
+    /// # Safety
+    ///
+    /// The preupdate hook implementation must not do anything that will modify
+    /// the database connection that invoked the preupdate hook.
     #[inline]
-    pub fn preupdate_hook<F>(&mut self, hook: Option<F>) -> Result<()>
+    pub unsafe fn preupdate_hook<F>(&mut self, hook: Option<F>) -> Result<()>
     where
         F: FnMut(Action, &str, &str, &PreUpdateCase) + Send + 'static,
     {
@@ -233,27 +238,29 @@ mod test {
 
         static CALLED: AtomicBool = AtomicBool::new(false);
 
-        db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
-            assert_eq!(Action::SQLITE_INSERT, action);
-            assert_eq!("main", db);
-            assert_eq!("foo", tbl);
-            match case {
-                PreUpdateCase::Insert(accessor) => {
-                    assert_eq!(1, accessor.get_column_count());
-                    assert_eq!(1, accessor.get_new_row_id());
-                    assert_eq!(0, accessor.get_query_depth());
-                    // out of bounds access should return an error
-                    assert!(accessor.get_new_column_value(1).is_err());
-                    assert_eq!(
-                        "lisa",
-                        accessor.get_new_column_value(0).unwrap().as_str().unwrap()
-                    );
-                    assert_eq!(0, accessor.get_query_depth());
+        unsafe {
+            db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
+                assert_eq!(Action::SQLITE_INSERT, action);
+                assert_eq!("main", db);
+                assert_eq!("foo", tbl);
+                match case {
+                    PreUpdateCase::Insert(accessor) => {
+                        assert_eq!(1, accessor.get_column_count());
+                        assert_eq!(1, accessor.get_new_row_id());
+                        assert_eq!(0, accessor.get_query_depth());
+                        // out of bounds access should return an error
+                        assert!(accessor.get_new_column_value(1).is_err());
+                        assert_eq!(
+                            "lisa",
+                            accessor.get_new_column_value(0).unwrap().as_str().unwrap()
+                        );
+                        assert_eq!(0, accessor.get_query_depth());
+                    }
+                    _ => panic!("wrong preupdate case"),
                 }
-                _ => panic!("wrong preupdate case"),
-            }
-            CALLED.store(true, Ordering::Relaxed);
-        }))?;
+                CALLED.store(true, Ordering::Relaxed);
+            }))?;
+        }
         db.execute_batch("CREATE TABLE foo (t TEXT)")?;
         db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
         assert!(CALLED.load(Ordering::Relaxed));
@@ -269,27 +276,29 @@ mod test {
         db.execute_batch("CREATE TABLE foo (t TEXT)")?;
         db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
 
-        db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
-            assert_eq!(Action::SQLITE_DELETE, action);
-            assert_eq!("main", db);
-            assert_eq!("foo", tbl);
-            match case {
-                PreUpdateCase::Delete(accessor) => {
-                    assert_eq!(1, accessor.get_column_count());
-                    assert_eq!(1, accessor.get_old_row_id());
-                    assert_eq!(0, accessor.get_query_depth());
-                    // out of bounds access should return an error
-                    assert!(accessor.get_old_column_value(1).is_err());
-                    assert_eq!(
-                        "lisa",
-                        accessor.get_old_column_value(0).unwrap().as_str().unwrap()
-                    );
-                    assert_eq!(0, accessor.get_query_depth());
+        unsafe {
+            db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
+                assert_eq!(Action::SQLITE_DELETE, action);
+                assert_eq!("main", db);
+                assert_eq!("foo", tbl);
+                match case {
+                    PreUpdateCase::Delete(accessor) => {
+                        assert_eq!(1, accessor.get_column_count());
+                        assert_eq!(1, accessor.get_old_row_id());
+                        assert_eq!(0, accessor.get_query_depth());
+                        // out of bounds access should return an error
+                        assert!(accessor.get_old_column_value(1).is_err());
+                        assert_eq!(
+                            "lisa",
+                            accessor.get_old_column_value(0).unwrap().as_str().unwrap()
+                        );
+                        assert_eq!(0, accessor.get_query_depth());
+                    }
+                    _ => panic!("wrong preupdate case"),
                 }
-                _ => panic!("wrong preupdate case"),
-            }
-            CALLED.store(true, Ordering::Relaxed);
-        }))?;
+                CALLED.store(true, Ordering::Relaxed);
+            }))?;
+        }
 
         db.execute_batch("DELETE from foo")?;
         assert!(CALLED.load(Ordering::Relaxed));
@@ -305,49 +314,51 @@ mod test {
         db.execute_batch("CREATE TABLE foo (t TEXT)")?;
         db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
 
-        db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
-            assert_eq!(Action::SQLITE_UPDATE, action);
-            assert_eq!("main", db);
-            assert_eq!("foo", tbl);
-            match case {
-                PreUpdateCase::Update {
-                    old_value_accessor,
-                    new_value_accessor,
-                } => {
-                    assert_eq!(1, old_value_accessor.get_column_count());
-                    assert_eq!(1, old_value_accessor.get_old_row_id());
-                    assert_eq!(0, old_value_accessor.get_query_depth());
-                    // out of bounds access should return an error
-                    assert!(old_value_accessor.get_old_column_value(1).is_err());
-                    assert_eq!(
-                        "lisa",
-                        old_value_accessor
-                            .get_old_column_value(0)
-                            .unwrap()
-                            .as_str()
-                            .unwrap()
-                    );
-                    assert_eq!(0, old_value_accessor.get_query_depth());
+        unsafe {
+            db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
+                assert_eq!(Action::SQLITE_UPDATE, action);
+                assert_eq!("main", db);
+                assert_eq!("foo", tbl);
+                match case {
+                    PreUpdateCase::Update {
+                        old_value_accessor,
+                        new_value_accessor,
+                    } => {
+                        assert_eq!(1, old_value_accessor.get_column_count());
+                        assert_eq!(1, old_value_accessor.get_old_row_id());
+                        assert_eq!(0, old_value_accessor.get_query_depth());
+                        // out of bounds access should return an error
+                        assert!(old_value_accessor.get_old_column_value(1).is_err());
+                        assert_eq!(
+                            "lisa",
+                            old_value_accessor
+                                .get_old_column_value(0)
+                                .unwrap()
+                                .as_str()
+                                .unwrap()
+                        );
+                        assert_eq!(0, old_value_accessor.get_query_depth());
 
-                    assert_eq!(1, new_value_accessor.get_column_count());
-                    assert_eq!(1, new_value_accessor.get_new_row_id());
-                    assert_eq!(0, new_value_accessor.get_query_depth());
-                    // out of bounds access should return an error
-                    assert!(new_value_accessor.get_new_column_value(1).is_err());
-                    assert_eq!(
-                        "janice",
-                        new_value_accessor
-                            .get_new_column_value(0)
-                            .unwrap()
-                            .as_str()
-                            .unwrap()
-                    );
-                    assert_eq!(0, new_value_accessor.get_query_depth());
+                        assert_eq!(1, new_value_accessor.get_column_count());
+                        assert_eq!(1, new_value_accessor.get_new_row_id());
+                        assert_eq!(0, new_value_accessor.get_query_depth());
+                        // out of bounds access should return an error
+                        assert!(new_value_accessor.get_new_column_value(1).is_err());
+                        assert_eq!(
+                            "janice",
+                            new_value_accessor
+                                .get_new_column_value(0)
+                                .unwrap()
+                                .as_str()
+                                .unwrap()
+                        );
+                        assert_eq!(0, new_value_accessor.get_query_depth());
+                    }
+                    _ => panic!("wrong preupdate case"),
                 }
-                _ => panic!("wrong preupdate case"),
-            }
-            CALLED.store(true, Ordering::Relaxed);
-        }))?;
+                CALLED.store(true, Ordering::Relaxed);
+            }))?;
+        }
 
         db.execute_batch("UPDATE foo SET t = 'janice'")?;
         assert!(CALLED.load(Ordering::Relaxed));

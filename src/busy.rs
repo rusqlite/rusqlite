@@ -56,7 +56,12 @@ impl Connection {
     /// Newly created connections default to a
     /// [`busy_timeout()`](Connection::busy_timeout) handler with a timeout
     /// of 5000ms, although this is subject to change.
-    pub fn busy_handler<F>(&mut self, callback: Option<F>) -> Result<()>
+    ///
+    /// # Safety
+    ///
+    /// The busy callback should not take any actions which modify the database
+    /// connection that invoked the busy handler.
+    pub unsafe fn busy_handler<F>(&mut self, callback: Option<F>) -> Result<()>
     where
         F: FnMut(i32) -> bool + Send + 'static,
     {
@@ -148,14 +153,20 @@ mod test {
         let mut db1 = Connection::open(&path)?;
         db1.execute_batch("CREATE TABLE IF NOT EXISTS t(a)")?;
         let mut db2 = Connection::open(&path)?;
-        db2.busy_handler(Some(busy_handler))?;
+        unsafe {
+            db2.busy_handler(Some(busy_handler))?;
+        }
         db1.execute_batch("BEGIN EXCLUSIVE")?;
         let err = db2.prepare("SELECT * FROM t").unwrap_err();
         assert_eq!(err.sqlite_error_code(), Some(ErrorCode::DatabaseBusy));
         assert!(CALLED.load(Ordering::Relaxed));
-        db2.busy_handler(None::<fn(i32) -> bool>)?;
+        unsafe {
+            db2.busy_handler(None::<fn(i32) -> bool>)?;
+        }
 
-        db1.busy_handler(Some(busy_handler))?;
+        unsafe {
+            db1.busy_handler(Some(busy_handler))?;
+        }
         db1.busy_timeout(std::time::Duration::from_millis(5))?;
         assert!(
             unsafe { db1.get_clientdata::<std::ffi::c_void, _>(c"sqlite3_busy_handler")? }
