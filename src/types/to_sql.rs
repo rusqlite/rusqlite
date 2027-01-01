@@ -305,12 +305,12 @@ impl<T: ToSql> ToSql for Option<T> {
 }
 
 #[cfg(feature = "pointer")]
-impl<T> ToSql for (Rc<T>, &'static CStr) {
+impl<T: 'static> ToSql for (Rc<T>, &'static CStr) {
     fn to_sql(&self, _: Assign) -> Result<()> {
         Err(Error::PointerMustBePassedByValue)
     }
 
-    /// Pass a `Rc` as a raw pointer to SQLite
+    /// Pass `self` as a raw pointer to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe extern "C" fn free_rc<T>(p: *mut std::ffi::c_void) {
             unsafe { Rc::decrement_strong_count(p.cast::<T>()) };
@@ -319,12 +319,12 @@ impl<T> ToSql for (Rc<T>, &'static CStr) {
     }
 }
 #[cfg(feature = "pointer")]
-impl<T> ToSql for (Box<T>, &'static CStr) {
+impl<T: 'static> ToSql for (Box<T>, &'static CStr) {
     fn to_sql(&self, _: Assign) -> Result<()> {
         Err(Error::PointerMustBePassedByValue)
     }
 
-    /// Pass a `Rc` as a raw pointer to SQLite
+    /// Pass `self` as a raw pointer to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe {
             a.assign_ptr(
@@ -341,7 +341,7 @@ impl ToSql for (*mut std::ffi::c_void, &'static CStr) {
         unsafe { a.assign_ptr(self.0, self.1, None) }
     }
 
-    /// Pass a `Rc` as a raw pointer to SQLite
+    /// Pass `self` as a raw pointer to SQLite
     fn into_sql(self, a: Assign) -> Result<()> {
         unsafe { a.assign_ptr(self.0, self.1, None) }
     }
