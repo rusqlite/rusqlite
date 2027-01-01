@@ -102,7 +102,7 @@ impl Statement<'_> {
     /// use rusqlite::{Connection, Result};
     /// fn main() -> Result<()> {
     ///     let db = Connection::open_in_memory()?;
-    ///     let mut stmt = db.prepare("SELECT 1 as x")?;
+    ///     let mut stmt = db.prepare(c"SELECT 1 as x")?;
     ///     let column_name = stmt.column_name(0)?;
     ///     let x = stmt.query_row([], |r| r.get::<_, i64>(0))?; // E0502
     ///     assert_eq!(1, x);
@@ -427,7 +427,7 @@ mod test {
         use super::Column;
 
         let db = Connection::open_in_memory()?;
-        let query = db.prepare("SELECT * FROM sqlite_master")?;
+        let query = db.prepare(c"SELECT * FROM sqlite_master")?;
         let columns = query.columns().collect::<Vec<_>>();
         let column_names: Vec<&str> = columns.iter().map(Column::name).collect();
         assert_eq!(
@@ -453,7 +453,7 @@ mod test {
     #[cfg(feature = "column_metadata")]
     fn test_columns_with_metadata() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let query = db.prepare("SELECT *, 1 FROM sqlite_master")?;
+        let query = db.prepare(c"SELECT *, 1 FROM sqlite_master")?;
 
         let col_mets = query.columns_with_metadata().collect::<Vec<_>>();
 
@@ -490,12 +490,12 @@ mod test {
         use crate::types::Type;
         let db = Connection::open_in_memory()?;
         db.execute_batch(
-            "BEGIN;
+            c"BEGIN;
              CREATE TABLE foo(x INTEGER, y TEXT);
              INSERT INTO foo VALUES(4, NULL);
              END;",
         )?;
-        let mut stmt = db.prepare("SELECT x as renamed, y FROM foo")?;
+        let mut stmt = db.prepare(c"SELECT x as renamed, y FROM foo")?;
         let mut rows = stmt.query([])?;
         let row = rows.next()?.unwrap();
         match row.get::<_, String>(0).unwrap_err() {
@@ -531,11 +531,11 @@ mod test {
     #[cfg(feature = "modern_sqlite")]
     fn test_column_name_reference() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE y (x);")?;
-        let stmt = db.prepare("SELECT x FROM y;")?;
+        db.execute_batch(c"CREATE TABLE y (x);")?;
+        let stmt = db.prepare(c"SELECT x FROM y;")?;
         let column_name = stmt.column_name(0)?;
         assert_eq!("x", column_name);
-        db.execute_batch("ALTER TABLE y RENAME COLUMN x TO z;")?;
+        db.execute_batch(c"ALTER TABLE y RENAME COLUMN x TO z;")?;
         // column name is not refreshed until statement is re-prepared
         let same_column_name = stmt.column_name(0)?;
         assert_eq!(same_column_name, column_name);
@@ -546,7 +546,7 @@ mod test {
     #[cfg(feature = "column_metadata")]
     fn stmt_column_metadata() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let query = db.prepare("SELECT *, 1 FROM sqlite_master")?;
+        let query = db.prepare(c"SELECT *, 1 FROM sqlite_master")?;
         let (db_name, table_name, col_name, data_type, coll_seq, not_null, primary_key, auto_inc) =
             query.column_metadata(0)?.unwrap();
         assert_eq!(db_name, crate::MAIN_DB);

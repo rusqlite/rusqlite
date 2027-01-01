@@ -16,7 +16,7 @@ fn main() -> Result<()> {
         db.load_extension_disable()?;
     }
 
-    let str = db.query_row("SELECT rusqlite_test_function()", [], |row| {
+    let str = db.query_row(c"SELECT rusqlite_test_function()", [], |row| {
         row.get::<_, String>(0)
     })?;
     assert_eq!(&str, "Rusqlite extension loaded correctly!");

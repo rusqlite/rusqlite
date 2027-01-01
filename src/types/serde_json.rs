@@ -70,7 +70,7 @@ mod test {
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (t TEXT, b BLOB)")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT, b BLOB)")?;
         Ok(db)
     }
 
@@ -81,13 +81,13 @@ mod test {
         let json = r#"{"foo": 13, "bar": "baz"}"#;
         let data: Value = serde_json::from_str(json)?;
         db.execute(
-            "INSERT INTO foo (t, b) VALUES (?1, ?2)",
+            c"INSERT INTO foo (t, b) VALUES (?1, ?2)",
             [&data as &dyn ToSql, &json.as_bytes()],
         )?;
 
-        let t: Value = db.one_column("SELECT t FROM foo", [])?;
+        let t: Value = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(data, t);
-        let b: Value = db.one_column("SELECT b FROM foo", [])?;
+        let b: Value = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(data, b);
         Ok(())
     }
@@ -96,15 +96,15 @@ mod test {
     fn test_to_sql() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        let v: Option<String> = db.one_column("SELECT ?", [Value::Null])?;
+        let v: Option<String> = db.one_column(c"SELECT ?", [Value::Null])?;
         assert_eq!(None, v);
-        let v: String = db.one_column("SELECT ?", [Value::Bool(true)])?;
+        let v: String = db.one_column(c"SELECT ?", [Value::Bool(true)])?;
         assert_eq!("true", v);
-        let v: i64 = db.one_column("SELECT ?", [Value::Number(Number::from(1))])?;
+        let v: i64 = db.one_column(c"SELECT ?", [Value::Number(Number::from(1))])?;
         assert_eq!(1, v);
-        let v: f64 = db.one_column("SELECT ?", [Value::Number(Number::from_f64(0.1).unwrap())])?;
+        let v: f64 = db.one_column(c"SELECT ?", [Value::Number(Number::from_f64(0.1).unwrap())])?;
         assert_eq!(0.1, v);
-        let v: String = db.one_column("SELECT ?", [Value::String("text".to_owned())])?;
+        let v: String = db.one_column(c"SELECT ?", [Value::String("text".to_owned())])?;
         assert_eq!("\"text\"", v);
         Ok(())
     }
@@ -113,19 +113,19 @@ mod test {
     fn test_from_sql() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        let v: Value = db.one_column("SELECT NULL", [])?;
+        let v: Value = db.one_column(c"SELECT NULL", [])?;
         assert_eq!(Value::Null, v);
-        let v: Value = db.one_column("SELECT 'null'", [])?;
+        let v: Value = db.one_column(c"SELECT 'null'", [])?;
         assert_eq!(Value::Null, v);
-        let v: Value = db.one_column("SELECT 'true'", [])?;
+        let v: Value = db.one_column(c"SELECT 'true'", [])?;
         assert_eq!(Value::Bool(true), v);
-        let v: Value = db.one_column("SELECT 1", [])?;
+        let v: Value = db.one_column(c"SELECT 1", [])?;
         assert_eq!(Value::Number(Number::from(1)), v);
-        let v: Value = db.one_column("SELECT 0.1", [])?;
+        let v: Value = db.one_column(c"SELECT 0.1", [])?;
         assert_eq!(Value::Number(Number::from_f64(0.1).unwrap()), v);
-        let v: Value = db.one_column("SELECT '\"text\"'", [])?;
+        let v: Value = db.one_column(c"SELECT '\"text\"'", [])?;
         assert_eq!(Value::String("text".to_owned()), v);
-        let v: Result<Value> = db.one_column("SELECT 'text'", []);
+        let v: Result<Value> = db.one_column(c"SELECT 'text'", []);
         assert!(v.is_err());
         Ok(())
     }

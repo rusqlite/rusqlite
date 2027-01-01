@@ -200,7 +200,7 @@ mod test {
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (t TEXT, i INTEGER AS (strftime('%s', t)), b BLOB)")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT, i INTEGER AS (strftime('%s', t)), b BLOB)")?;
         Ok(db)
     }
 
@@ -222,15 +222,15 @@ mod test {
         ts_vec.push(make_datetime(10_000_000_000, 0)); //November 20, 2286
 
         for ts in ts_vec {
-            db.execute("INSERT INTO foo(t) VALUES (?1)", [ts])?;
+            db.execute(c"INSERT INTO foo(t) VALUES (?1)", [ts])?;
 
-            let from: OffsetDateTime = db.one_column("SELECT t FROM foo", [])?;
+            let from: OffsetDateTime = db.one_column(c"SELECT t FROM foo", [])?;
             assert_eq!(from, ts);
 
-            let from: OffsetDateTime = db.one_column("SELECT i FROM foo", [])?;
+            let from: OffsetDateTime = db.one_column(c"SELECT i FROM foo", [])?;
             assert_eq!(from, ts.truncate_to_second());
 
-            db.execute("DELETE FROM foo", [])?;
+            db.execute(c"DELETE FROM foo", [])?;
         }
         Ok(())
     }
@@ -304,7 +304,7 @@ mod test {
         ];
 
         for (s, t) in tests {
-            let result: OffsetDateTime = db.one_column("SELECT ?1", [s])?;
+            let result: OffsetDateTime = db.one_column(c"SELECT ?1", [s])?;
             assert_eq!(result, t);
         }
         Ok(())
@@ -314,11 +314,11 @@ mod test {
     fn test_date() -> Result<()> {
         let db = checked_memory_handle()?;
         let date = date!(2016 - 02 - 23);
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [date])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [date])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("2016-02-23", s);
-        let t: Date = db.one_column("SELECT t FROM foo", [])?;
+        let t: Date = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(date, t);
         Ok(())
     }
@@ -327,11 +327,11 @@ mod test {
     fn test_time() -> Result<()> {
         let db = checked_memory_handle()?;
         let time = time!(23:56:04.00001);
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [time])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [time])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("23:56:04.00001", s);
-        let v: Time = db.one_column("SELECT t FROM foo", [])?;
+        let v: Time = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(time, v);
         Ok(())
     }
@@ -341,15 +341,15 @@ mod test {
         let db = checked_memory_handle()?;
         let dt = date!(2016 - 02 - 23).with_time(time!(23:56:04));
 
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [dt])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [dt])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("2016-02-23 23:56:04.0", s);
-        let v: PrimitiveDateTime = db.one_column("SELECT t FROM foo", [])?;
+        let v: PrimitiveDateTime = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(dt, v);
 
-        db.execute("UPDATE foo set b = datetime(t)", [])?; // "YYYY-MM-DD HH:MM:SS"
-        let hms: PrimitiveDateTime = db.one_column("SELECT b FROM foo", [])?;
+        db.execute(c"UPDATE foo set b = datetime(t)", [])?; // "YYYY-MM-DD HH:MM:SS"
+        let hms: PrimitiveDateTime = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(dt, hms);
         Ok(())
     }
@@ -359,15 +359,15 @@ mod test {
         let db = checked_memory_handle()?;
         let dt = UtcDateTime::new(date!(2016 - 02 - 23), time!(23:56:04));
 
-        db.execute("INSERT INTO foo (t) VALUES (?1)", [dt])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1)", [dt])?;
 
-        let s: String = db.one_column("SELECT t FROM foo", [])?;
+        let s: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!("2016-02-23 23:56:04.0Z", s);
-        let v: UtcDateTime = db.one_column("SELECT t FROM foo", [])?;
+        let v: UtcDateTime = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(dt, v);
 
-        db.execute("UPDATE foo set b = datetime(t)", [])?; // "YYYY-MM-DD HH:MM:SS"
-        let hms: UtcDateTime = db.one_column("SELECT b FROM foo", [])?;
+        db.execute(c"UPDATE foo set b = datetime(t)", [])?; // "YYYY-MM-DD HH:MM:SS"
+        let hms: UtcDateTime = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(dt, hms);
         Ok(())
     }
@@ -375,7 +375,7 @@ mod test {
     #[test]
     fn test_date_parsing() -> Result<()> {
         let db = checked_memory_handle()?;
-        let result: Date = db.one_column("SELECT ?1", ["2013-10-07"])?;
+        let result: Date = db.one_column(c"SELECT ?1", ["2013-10-07"])?;
         assert_eq!(result, date!(2013 - 10 - 07));
         Ok(())
     }
@@ -390,7 +390,7 @@ mod test {
         ];
 
         for (s, t) in tests {
-            let result: Time = db.one_column("SELECT ?1", [s])?;
+            let result: Time = db.one_column(c"SELECT ?1", [s])?;
             assert_eq!(result, t);
         }
         Ok(())
@@ -410,7 +410,7 @@ mod test {
         ];
 
         for (s, t) in tests {
-            let result: PrimitiveDateTime = db.one_column("SELECT ?1", [s])?;
+            let result: PrimitiveDateTime = db.one_column(c"SELECT ?1", [s])?;
             assert_eq!(result, t);
         }
         Ok(())
@@ -436,7 +436,7 @@ mod test {
         ];
 
         for (s, t) in tests {
-            let result: UtcDateTime = db.one_column("SELECT ?1", [s])?;
+            let result: UtcDateTime = db.one_column(c"SELECT ?1", [s])?;
             assert_eq!(result, t);
         }
         Ok(())
@@ -445,11 +445,11 @@ mod test {
     #[test]
     fn test_sqlite_functions() -> Result<()> {
         let db = checked_memory_handle()?;
-        db.one_column::<Time, _>("SELECT CURRENT_TIME", [])?;
-        db.one_column::<Date, _>("SELECT CURRENT_DATE", [])?;
-        db.one_column::<PrimitiveDateTime, _>("SELECT CURRENT_TIMESTAMP", [])?;
-        db.one_column::<UtcDateTime, _>("SELECT CURRENT_TIMESTAMP", [])?;
-        db.one_column::<OffsetDateTime, _>("SELECT CURRENT_TIMESTAMP", [])?;
+        db.one_column::<Time, _, _>(c"SELECT CURRENT_TIME", [])?;
+        db.one_column::<Date, _, _>(c"SELECT CURRENT_DATE", [])?;
+        db.one_column::<PrimitiveDateTime, _, _>(c"SELECT CURRENT_TIMESTAMP", [])?;
+        db.one_column::<UtcDateTime, _, _>(c"SELECT CURRENT_TIMESTAMP", [])?;
+        db.one_column::<OffsetDateTime, _, _>(c"SELECT CURRENT_TIMESTAMP", [])?;
         Ok(())
     }
 
@@ -458,7 +458,7 @@ mod test {
         let db = checked_memory_handle()?;
         let now = OffsetDateTime::now_utc().time();
         let result: Result<bool> = db.one_column(
-            "SELECT 1 WHERE ?1 BETWEEN time('now', '-1 minute') AND time('now', '+1 minute')",
+            c"SELECT 1 WHERE ?1 BETWEEN time('now', '-1 minute') AND time('now', '+1 minute')",
             [now],
         );
         result?;
@@ -470,7 +470,7 @@ mod test {
         let db = checked_memory_handle()?;
         let now = OffsetDateTime::now_utc().date();
         let result: Result<bool> = db.one_column(
-            "SELECT 1 WHERE ?1 BETWEEN date('now', '-1 day') AND date('now', '+1 day')",
+            c"SELECT 1 WHERE ?1 BETWEEN date('now', '-1 day') AND date('now', '+1 day')",
             [now],
         );
         result?;
@@ -498,7 +498,7 @@ mod test {
     fn test_param<P: ToSql>(p: P) -> Result<()> {
         let db = checked_memory_handle()?;
         let result: Result<bool> = db.one_column(
-            "SELECT 1 WHERE ?1 BETWEEN datetime('now', '-1 minute') AND datetime('now', '+1 \
+            c"SELECT 1 WHERE ?1 BETWEEN datetime('now', '-1 minute') AND datetime('now', '+1 \
              minute')",
             [p],
         );

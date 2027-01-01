@@ -114,7 +114,7 @@ mod value_ref;
 /// # use rusqlite::types::{Null};
 ///
 /// fn insert_null(conn: &Connection) -> Result<usize> {
-///     conn.execute("INSERT INTO people (name) VALUES (?1)", [Null])
+///     conn.execute(c"INSERT INTO people (name) VALUES (?1)", [Null])
 /// }
 /// ```
 #[derive(Copy, Clone)]
@@ -160,7 +160,7 @@ mod test {
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (b BLOB, t TEXT, i INTEGER, f FLOAT, n)")?;
+        db.execute_batch(c"CREATE TABLE foo (b BLOB, t TEXT, i INTEGER, f FLOAT, n)")?;
         Ok(db)
     }
 
@@ -169,9 +169,9 @@ mod test {
         let db = checked_memory_handle()?;
 
         let v1234 = vec![1u8, 2, 3, 4];
-        db.execute("INSERT INTO foo(b) VALUES (?1)", [&v1234])?;
+        db.execute(c"INSERT INTO foo(b) VALUES (?1)", [&v1234])?;
 
-        let v: Vec<u8> = db.one_column("SELECT b FROM foo", [])?;
+        let v: Vec<u8> = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(v, v1234);
         Ok(())
     }
@@ -181,9 +181,9 @@ mod test {
         let db = checked_memory_handle()?;
 
         let empty = vec![];
-        db.execute("INSERT INTO foo(b) VALUES (?1)", [&empty])?;
+        db.execute(c"INSERT INTO foo(b) VALUES (?1)", [&empty])?;
 
-        let v: Vec<u8> = db.one_column("SELECT b FROM foo", [])?;
+        let v: Vec<u8> = db.one_column(c"SELECT b FROM foo", [])?;
         assert_eq!(v, empty);
         Ok(())
     }
@@ -193,9 +193,9 @@ mod test {
         let db = checked_memory_handle()?;
 
         let s = "hello, world!";
-        db.execute("INSERT INTO foo(t) VALUES (?1)", [s])?;
+        db.execute(c"INSERT INTO foo(t) VALUES (?1)", [s])?;
 
-        let from: String = db.one_column("SELECT t FROM foo", [])?;
+        let from: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(from, s);
         Ok(())
     }
@@ -205,9 +205,9 @@ mod test {
         let db = checked_memory_handle()?;
 
         let s = "hello, world!";
-        db.execute("INSERT INTO foo(t) VALUES (?1)", [s.to_owned()])?;
+        db.execute(c"INSERT INTO foo(t) VALUES (?1)", [s.to_owned()])?;
 
-        let from: String = db.one_column("SELECT t FROM foo", [])?;
+        let from: String = db.one_column(c"SELECT t FROM foo", [])?;
         assert_eq!(from, s);
         Ok(())
     }
@@ -216,9 +216,9 @@ mod test {
     fn test_value() -> Result<()> {
         let db = checked_memory_handle()?;
 
-        db.execute("INSERT INTO foo(i) VALUES (?1)", [Value::Integer(10)])?;
+        db.execute(c"INSERT INTO foo(i) VALUES (?1)", [Value::Integer(10)])?;
 
-        assert_eq!(10, db.one_column::<i64, _>("SELECT i FROM foo", [])?);
+        assert_eq!(10, db.one_column::<i64, _, _>(c"SELECT i FROM foo", [])?);
         Ok(())
     }
 
@@ -229,10 +229,10 @@ mod test {
         let s = "hello, world!";
         let b = Some(vec![1u8, 2, 3, 4]);
 
-        db.execute("INSERT INTO foo(t) VALUES (?1)", [Some(s)])?;
-        db.execute("INSERT INTO foo(b) VALUES (?1)", [&b])?;
+        db.execute(c"INSERT INTO foo(t) VALUES (?1)", [Some(s)])?;
+        db.execute(c"INSERT INTO foo(b) VALUES (?1)", [&b])?;
 
-        let mut stmt = db.prepare("SELECT t, b FROM foo ORDER BY ROWID ASC")?;
+        let mut stmt = db.prepare(c"SELECT t, b FROM foo ORDER BY ROWID ASC")?;
         let mut rows = stmt.query([])?;
 
         {
@@ -262,11 +262,11 @@ mod test {
         let db = checked_memory_handle()?;
 
         db.execute(
-            "INSERT INTO foo(b, t, i, f) VALUES (X'0102', 'text', 1, 1.5)",
+            c"INSERT INTO foo(b, t, i, f) VALUES (X'0102', 'text', 1, 1.5)",
             [],
         )?;
 
-        let mut stmt = db.prepare("SELECT b, t, i, f, n FROM foo")?;
+        let mut stmt = db.prepare(c"SELECT b, t, i, f, n FROM foo")?;
         let mut rows = stmt.query([])?;
 
         let row = rows.next()?.unwrap();
@@ -354,11 +354,11 @@ mod test {
         let db = checked_memory_handle()?;
 
         db.execute(
-            "INSERT INTO foo(b, t, i, f) VALUES (X'0102', 'text', 1, 1.5)",
+            c"INSERT INTO foo(b, t, i, f) VALUES (X'0102', 'text', 1, 1.5)",
             [],
         )?;
 
-        let mut stmt = db.prepare("SELECT b, t, i, f, n FROM foo")?;
+        let mut stmt = db.prepare(c"SELECT b, t, i, f, n FROM foo")?;
         let mut rows = stmt.query([])?;
 
         let row = rows.next()?.unwrap();
@@ -402,7 +402,7 @@ mod test {
     fn test_numeric_conversions() -> Result<()> {
         // Test what happens when we store a f32 and retrieve an i32 etc.
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo (x)")?;
+        db.execute_batch(c"CREATE TABLE foo (x)")?;
 
         // SQLite actually ignores the column types, so we just need to test
         // different numeric values.
@@ -414,9 +414,9 @@ mod test {
         }
 
         let mut db_etc = DbEtc {
-            insert_statement: db.prepare("INSERT INTO foo VALUES (?1)")?,
-            query_statement: db.prepare("SELECT x FROM foo")?,
-            delete_statement: db.prepare("DELETE FROM foo")?,
+            insert_statement: db.prepare(c"INSERT INTO foo VALUES (?1)")?,
+            query_statement: db.prepare(c"SELECT x FROM foo")?,
+            delete_statement: db.prepare(c"DELETE FROM foo")?,
         };
 
         // Basic non-converting test.

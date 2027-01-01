@@ -1,9 +1,10 @@
 //! Pragma helpers
 
+use std::borrow::Cow;
 use std::ops::Deref;
 
 use crate::types::{Assign, FromSql, ToSql};
-use crate::{Connection, Result, Row, ffi};
+use crate::{Connection, IntoBytes, Result, Row, ffi};
 
 pub struct Sql {
     buf: String,
@@ -143,6 +144,16 @@ impl Deref for Sql {
         self.as_str()
     }
 }
+impl IntoBytes<'static> for Sql {
+    fn into_bytes_with_nul(self) -> Result<Cow<'static, [u8]>> {
+        self.buf.into_bytes_with_nul()
+    }
+
+    #[cfg(feature = "cache")]
+    fn as_key(&self) -> &[u8] {
+        self.buf.as_bytes()
+    }
+}
 
 impl Connection {
     /// Query the current value of `pragma_name`.
@@ -153,7 +164,7 @@ impl Connection {
     ) -> Result<T> {
         let mut query = Sql::new();
         query.push_pragma(self, schema_name, pragma_name)?;
-        self.one_column(&query, [])
+        self.one_column(query, [])
     }
 
     /// Query the current value of `pragma_name`.
@@ -174,7 +185,7 @@ impl Connection {
     {
         let mut query = Sql::new();
         query.push_pragma(self, schema_name, pragma_name)?;
-        self.query_row(&query, [], f)
+        self.query_row(query, [], f)
     }
 
     /// Query the current rows/values of `pragma_name`.
@@ -192,7 +203,7 @@ impl Connection {
     {
         let mut query = Sql::new();
         query.push_pragma(self, schema_name, pragma_name)?;
-        let mut stmt = self.prepare(&query)?;
+        let mut stmt = self.prepare(query)?;
         let mut rows = stmt.query([])?;
         while let Some(result_row) = rows.next()? {
             let row = result_row;
@@ -229,7 +240,7 @@ impl Connection {
         sql.open_brace();
         sql.push_value(pragma_value)?;
         sql.close_brace();
-        let mut stmt = self.prepare(&sql)?;
+        let mut stmt = self.prepare(sql)?;
         let mut rows = stmt.query([])?;
         while let Some(result_row) = rows.next()? {
             let row = result_row;
@@ -258,7 +269,7 @@ impl Connection {
         // The two syntaxes yield identical results.
         sql.push_equal_sign();
         sql.push_value(pragma_value)?;
-        self.execute_batch(&sql)
+        self.execute_batch(sql)
     }
 
     /// Set a new value to `pragma_name` and return the updated value.
@@ -282,7 +293,7 @@ impl Connection {
         // The two syntaxes yield identical results.
         sql.push_equal_sign();
         sql.push_value(pragma_value)?;
-        self.query_row(&sql, [], f)
+        self.query_row(sql, [], f)
     }
 }
 
@@ -333,7 +344,7 @@ mod test {
     fn pragma_func_query_value() -> Result<()> {
         let db = Connection::open_in_memory()?;
         let user_version: i32 =
-            db.one_column("SELECT user_version FROM pragma_user_version", [])?;
+            db.one_column(c"SELECT user_version FROM pragma_user_version", [])?;
         assert_eq!(0, user_version);
         Ok(())
     }
@@ -382,7 +393,7 @@ mod test {
     #[cfg_attr(miri, ignore)]
     fn pragma_func() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let mut table_info = db.prepare("SELECT * FROM pragma_table_info(?1)")?;
+        let mut table_info = db.prepare(c"SELECT * FROM pragma_table_info(?1)")?;
         let mut columns = Vec::new();
         let mut rows = table_info.query(["sqlite_master"])?;
 

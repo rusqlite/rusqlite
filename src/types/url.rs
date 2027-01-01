@@ -36,12 +36,12 @@ mod test {
 
     fn checked_memory_handle() -> Result<Connection> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE urls (i INTEGER, v TEXT)")?;
+        db.execute_batch(c"CREATE TABLE urls (i INTEGER, v TEXT)")?;
         Ok(db)
     }
 
     fn get_url(db: &Connection, id: i64) -> Result<Url> {
-        db.one_column("SELECT v FROM urls WHERE i = ?", [id])
+        db.one_column(c"SELECT v FROM urls WHERE i = ?", [id])
     }
 
     #[test]
@@ -53,7 +53,7 @@ mod test {
         let url2 = "http://www.example2.com/👌";
 
         db.execute(
-            "INSERT INTO urls (i, v) VALUES (0, ?1), (1, ?2), (2, ?3), (3, ?4)",
+            c"INSERT INTO urls (i, v) VALUES (0, ?1), (1, ?2), (2, ?3), (3, ?4)",
             // also insert a non-hex encoded url (which might be present if it
             // was inserted separately)
             params![url0, url1, url2, "illegal"],

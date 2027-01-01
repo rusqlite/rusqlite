@@ -335,7 +335,7 @@ mod test {
         {
             for n in out_of_range {
                 let err = db
-                    .query_row("SELECT ?1", [n], |r| r.get::<_, T>(0))
+                    .query_row(c"SELECT ?1", [n], |r| r.get::<_, T>(0))
                     .unwrap_err();
                 match err {
                     Error::IntegralValueOutOfRange(_, value) => assert_eq!(*n, value),
@@ -345,7 +345,7 @@ mod test {
             for n in in_range {
                 assert_eq!(
                     *n,
-                    db.query_row("SELECT ?1", [n], |r| r.get::<_, T>(0))
+                    db.query_row(c"SELECT ?1", [n], |r| r.get::<_, T>(0))
                         .unwrap()
                         .into()
                 );
@@ -374,7 +374,7 @@ mod test {
             ($nz:ty, $out_of_range:expr, $in_range:expr) => {
                 for &n in $out_of_range {
                     assert_eq!(
-                        db.query_row("SELECT ?1", [n], |r| r.get::<_, $nz>(0)),
+                        db.query_row(c"SELECT ?1", [n], |r| r.get::<_, $nz>(0)),
                         Err(Error::IntegralValueOutOfRange(0, n)),
                         "{}",
                         std::any::type_name::<$nz>()
@@ -384,7 +384,7 @@ mod test {
                     let non_zero = <$nz>::new(n).unwrap();
                     assert_eq!(
                         Ok(non_zero),
-                        db.query_row("SELECT ?1", [non_zero], |r| r.get::<_, $nz>(0))
+                        db.query_row(c"SELECT ?1", [non_zero], |r| r.get::<_, $nz>(0))
                     );
                 }
             };
@@ -440,17 +440,17 @@ mod test {
         let db = Connection::open_in_memory()?;
 
         assert_eq!(
-            db.query_row("SELECT 'this is a string'", [], |r| r
+            db.query_row(c"SELECT 'this is a string'", [], |r| r
                 .get::<_, Cow<'_, str>>(0)),
             Ok(Cow::Borrowed("this is a string")),
         );
         assert_eq!(
-            db.query_row("SELECT x'09ab20fdee87'", [], |r| r
+            db.query_row(c"SELECT x'09ab20fdee87'", [], |r| r
                 .get::<_, Cow<'_, [u8]>>(0)),
             Ok(Cow::Owned(vec![0x09, 0xab, 0x20, 0xfd, 0xee, 0x87])),
         );
         assert_eq!(
-            db.query_row("SELECT 24.5", [], |r| r.get::<_, Cow<'_, f32>>(0)),
+            db.query_row(c"SELECT 24.5", [], |r| r.get::<_, Cow<'_, f32>>(0)),
             Ok(Cow::Borrowed(&24.5)),
         );
 
@@ -463,35 +463,35 @@ mod test {
         let db = Connection::open_in_memory()?;
 
         assert_eq!(
-            db.query_row("SELECT 'text'", [], |r| r.get::<_, Box<str>>(0)),
+            db.query_row(c"SELECT 'text'", [], |r| r.get::<_, Box<str>>(0)),
             Ok(Box::from("text")),
         );
         assert_eq!(
-            db.query_row("SELECT 'Some string slice!'", [], |r| r
+            db.query_row(c"SELECT 'Some string slice!'", [], |r| r
                 .get::<_, Rc<str>>(0)),
             Ok(Rc::from("Some string slice!")),
         );
         assert_eq!(
-            db.query_row("SELECT x'012366779988fedc'", [], |r| r
+            db.query_row(c"SELECT x'012366779988fedc'", [], |r| r
                 .get::<_, Rc<[u8]>>(0)),
             Ok(Rc::from(b"\x01\x23\x66\x77\x99\x88\xfe\xdc".as_slice())),
         );
 
         assert_eq!(
             db.query_row(
-                "SELECT x'6120737472696e672043414e206265206120626c6f62'",
+                c"SELECT x'6120737472696e672043414e206265206120626c6f62'",
                 [],
                 |r| r.get::<_, Box<[u8]>>(0)
             ),
             Ok(b"a string CAN be a blob".to_vec().into_boxed_slice()),
         );
         assert_eq!(
-            db.query_row("SELECT 'This is inside an Arc.'", [], |r| r
+            db.query_row(c"SELECT 'This is inside an Arc.'", [], |r| r
                 .get::<_, Arc<str>>(0)),
             Ok(Arc::from("This is inside an Arc.")),
         );
         assert_eq!(
-            db.query_row("SELECT x'afd374'", [], |r| r.get::<_, Arc<[u8]>>(0)),
+            db.query_row(c"SELECT x'afd374'", [], |r| r.get::<_, Arc<[u8]>>(0)),
             Ok(Arc::from(b"\xaf\xd3\x74".as_slice())),
         );
 

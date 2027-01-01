@@ -502,13 +502,13 @@ mod tests {
 
         let conn = Connection::open_in_memory()?;
         conn.execute(
-            "CREATE TABLE test (a INTEGER)",
+            c"CREATE TABLE test (a INTEGER)",
             crate::params_from_iter(std::iter::empty::<&dyn ToSql>()),
         )?;
-        conn.execute("INSERT INTO test VALUES (42)", [])?;
-        let val = conn.query_row("SELECT a FROM test", [], |row| <(u32,)>::try_from(row))?;
+        conn.execute(c"INSERT INTO test VALUES (42)", [])?;
+        let val = conn.query_row(c"SELECT a FROM test", [], |row| <(u32,)>::try_from(row))?;
         assert_eq!(val, (42,));
-        let fail = conn.query_row("SELECT a FROM test", [], |row| <(u32, u32)>::try_from(row));
+        let fail = conn.query_row(c"SELECT a FROM test", [], |row| <(u32, u32)>::try_from(row));
         fail.unwrap_err();
         Ok(())
     }
@@ -518,13 +518,13 @@ mod tests {
         use std::convert::TryFrom as _;
 
         let conn = Connection::open_in_memory()?;
-        conn.execute("CREATE TABLE test (a INTEGER, b INTEGER)", [])?;
-        conn.execute("INSERT INTO test VALUES (42, 47)", [])?;
-        let val = conn.query_row("SELECT a, b FROM test", [], |row| {
+        conn.execute(c"CREATE TABLE test (a INTEGER, b INTEGER)", [])?;
+        conn.execute(c"INSERT INTO test VALUES (42, 47)", [])?;
+        let val = conn.query_row(c"SELECT a, b FROM test", [], |row| {
             <(u32, u32)>::try_from(row)
         })?;
         assert_eq!(val, (42, 47));
-        let fail = conn.query_row("SELECT a, b FROM test", [], |row| {
+        let fail = conn.query_row(c"SELECT a, b FROM test", [], |row| {
             <(u32, u32, u32)>::try_from(row)
         });
         fail.unwrap_err();
@@ -535,7 +535,7 @@ mod tests {
     fn test_try_from_row_for_tuple_16() -> Result<()> {
         use std::convert::TryFrom as _;
 
-        let create_table = "CREATE TABLE test (
+        let create_table = c"CREATE TABLE test (
             a INTEGER,
             b INTEGER,
             c INTEGER,
@@ -554,7 +554,7 @@ mod tests {
             p INTEGER
         )";
 
-        let insert_values = "INSERT INTO test VALUES (
+        let insert_values = c"INSERT INTO test VALUES (
             0,
             1,
             2,
@@ -595,7 +595,7 @@ mod tests {
         let conn = Connection::open_in_memory()?;
         conn.execute(create_table, [])?;
         conn.execute(insert_values, [])?;
-        let val = conn.query_row("SELECT * FROM test", [], |row| BigTuple::try_from(row))?;
+        let val = conn.query_row(c"SELECT * FROM test", [], |row| BigTuple::try_from(row))?;
         // Debug is not implemented for tuples of 16
         assert_eq!(val.0, 0);
         assert_eq!(val.1, 1);
@@ -623,10 +623,10 @@ mod tests {
     fn pathological_case() -> Result<()> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(
-            "CREATE TABLE foo(x);
+            c"CREATE TABLE foo(x);
         CREATE TRIGGER oops BEFORE INSERT ON foo BEGIN SELECT RAISE(FAIL, 'Boom'); END;",
         )?;
-        let mut stmt = conn.prepare("INSERT INTO foo VALUES (0) RETURNING rowid;")?;
+        let mut stmt = conn.prepare(c"INSERT INTO foo VALUES (0) RETURNING rowid;")?;
         {
             let iterator_count = stmt.query_map([], |_| Ok(()))?.count();
             assert_eq!(1, iterator_count); // should be 0
@@ -647,7 +647,7 @@ mod tests {
     #[test]
     fn as_ref() -> Result<()> {
         let conn = Connection::open_in_memory()?;
-        let mut stmt = conn.prepare("SELECT 'Lisa' as name, 1 as id")?;
+        let mut stmt = conn.prepare(c"SELECT 'Lisa' as name, 1 as id")?;
         let rows = stmt.query([])?;
         assert_eq!(rows.as_ref().unwrap().column_count(), 2);
         Ok(())
@@ -657,7 +657,7 @@ mod tests {
     fn debug() -> Result<()> {
         let conn = Connection::open_in_memory()?;
         let mut stmt = conn.prepare(
-            "SELECT 'Lisa' as name, 1 as id, 3.14 as pi, X'53514C697465' as blob, NULL as void",
+            c"SELECT 'Lisa' as name, 1 as id, 3.14 as pi, X'53514C697465' as blob, NULL as void",
         )?;
         let mut rows = stmt.query([])?;
         let row = rows.next()?.unwrap();
@@ -677,7 +677,7 @@ mod tests {
         let mut p_ret: *mut fts5_api = std::ptr::null_mut();
         let ptr = (&mut p_ret as *mut *mut _ as *mut _, PTR_TYPE);
         let db = Connection::open_in_memory()?;
-        db.query_row("SELECT fts5(?)", [ptr], |_| Ok(()))?;
+        db.query_row(c"SELECT fts5(?)", [ptr], |_| Ok(()))?;
         assert!(!p_ret.is_null());
         Ok(())
     }

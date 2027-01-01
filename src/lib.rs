@@ -19,7 +19,7 @@
 //!     let conn = Connection::open_in_memory()?;
 //!
 //!     conn.execute(
-//!         "CREATE TABLE person (
+//!         c"CREATE TABLE person (
 //!             id   INTEGER PRIMARY KEY,
 //!             name TEXT NOT NULL,
 //!             data BLOB
@@ -32,11 +32,11 @@
 //!         data: None,
 //!     };
 //!     conn.execute(
-//!         "INSERT INTO person (name, data) VALUES (?1, ?2)",
+//!         c"INSERT INTO person (name, data) VALUES (?1, ?2)",
 //!         (&me.name, &me.data),
 //!     )?;
 //!
-//!     let mut stmt = conn.prepare("SELECT id, name, data FROM person")?;
+//!     let mut stmt = conn.prepare(c"SELECT id, name, data FROM person")?;
 //!     let person_iter = stmt.query_map([], |row| {
 //!         Ok(Person {
 //!             id: row.get(0)?,
@@ -57,6 +57,7 @@
 use std::cell::RefCell;
 use std::default::Default;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
+use std::ops::Deref as _;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::{fmt, result, str};
@@ -91,8 +92,8 @@ pub use crate::transaction::{
 };
 pub use crate::types::ToSql;
 use crate::types::ValueRef;
-pub use crate::util::Name;
 use crate::util::to_string_lossy;
+pub use crate::util::{IntoBytes, Name};
 pub use crate::version::*;
 
 #[macro_use]
@@ -174,7 +175,7 @@ const STATEMENT_CACHE_DEFAULT_CAPACITY: usize = 16;
 ///
 /// fn add_person(conn: &Connection, person: &Person) -> Result<()> {
 ///     conn.execute(
-///         "INSERT INTO person(name, age_in_years, data) VALUES (?1, ?2, ?3)",
+///         c"INSERT INTO person(name, age_in_years, data) VALUES (?1, ?2, ?3)",
 ///         params![person.name, person.age_in_years, person.data],
 ///     )?;
 ///     Ok(())
@@ -206,7 +207,7 @@ macro_rules! params {
 ///
 /// fn add_person(conn: &Connection, person: &Person) -> Result<()> {
 ///     conn.execute(
-///         "INSERT INTO person (name, age_in_years, data)
+///         c"INSERT INTO person (name, age_in_years, data)
 ///          VALUES (:name, :age, :data)",
 ///         named_params! {
 ///             ":name": person.name,
@@ -501,7 +502,7 @@ impl Connection {
     /// # use rusqlite::{Connection, Result};
     /// fn create_tables(conn: &Connection) -> Result<()> {
     ///     conn.execute_batch(
-    ///         "BEGIN;
+    ///         c"BEGIN;
     ///          CREATE TABLE foo(x INTEGER);
     ///          CREATE TABLE bar(y TEXT);
     ///          COMMIT;",
@@ -513,16 +514,11 @@ impl Connection {
     ///
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
-    pub fn execute_batch(&self, sql: &str) -> Result<()> {
-        let mut sql = sql;
-        while !sql.is_empty() {
-            let (stmt, tail) = self
-                .db
-                .borrow_mut()
-                .prepare(self, sql, PrepFlags::default())?;
-            if let Some(stmt) = stmt
-                && stmt.step()?
-            {
+    pub fn execute_batch<'s, S: IntoBytes<'s>>(&self, sql: S) -> Result<()> {
+        use fallible_iterator::FallibleIterator as _;
+        let mut batch = Batch::new(self, sql)?;
+        while let Some(stmt) = batch.next()? {
+            if stmt.step()? {
                 // Some PRAGMA may return rows
                 if false {
                     return Err(Error::ExecuteReturnedResults);
@@ -534,10 +530,6 @@ impl Connection {
                 // first row
                 stmt.reset()?;
             }
-            if tail == 0 || tail >= sql.len() {
-                break;
-            }
-            sql = &sql[tail..];
         }
         Ok(())
     }
@@ -554,7 +546,7 @@ impl Connection {
     /// ```rust,no_run
     /// # use rusqlite::{Connection};
     /// fn update_rows(conn: &Connection) {
-    ///     match conn.execute("UPDATE foo SET bar = 'baz' WHERE qux = ?1", [1i32]) {
+    ///     match conn.execute(c"UPDATE foo SET bar = 'baz' WHERE qux = ?1", [1i32]) {
     ///         Ok(updated) => println!("{} rows were updated", updated),
     ///         Err(err) => println!("update failed: {}", err),
     ///     }
@@ -567,7 +559,7 @@ impl Connection {
     /// # use rusqlite::{params, Connection};
     /// fn update_rows(conn: &Connection) {
     ///     match conn.execute(
-    ///         "UPDATE foo SET bar = 'baz' WHERE qux = ?1 AND quux = ?2",
+    ///         c"UPDATE foo SET bar = 'baz' WHERE qux = ?1 AND quux = ?2",
     ///         params![1i32, 1.5f64],
     ///     ) {
     ///         Ok(updated) => println!("{} rows were updated", updated),
@@ -582,7 +574,7 @@ impl Connection {
     /// # use rusqlite::{Connection, Result};
     /// fn insert(conn: &Connection) -> Result<usize> {
     ///     conn.execute(
-    ///         "INSERT INTO test (name) VALUES (:name)",
+    ///         c"INSERT INTO test (name) VALUES (:name)",
     ///         &[(":name", "one")],
     ///     )
     /// }
@@ -593,7 +585,7 @@ impl Connection {
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
     #[inline]
-    pub fn execute<P: Params>(&self, sql: &str, params: P) -> Result<usize> {
+    pub fn execute<'s, P: Params, S: IntoBytes<'s>>(&self, sql: S, params: P) -> Result<usize> {
         self.prepare(sql).and_then(|mut stmt| stmt.execute(params))
     }
 
@@ -636,7 +628,7 @@ impl Connection {
     /// # use rusqlite::{Result, Connection};
     /// fn preferred_locale(conn: &Connection) -> Result<String> {
     ///     conn.query_row(
-    ///         "SELECT value FROM preferences WHERE name='locale'",
+    ///         c"SELECT value FROM preferences WHERE name='locale'",
     ///         [],
     ///         |row| row.get(0),
     ///     )
@@ -655,7 +647,7 @@ impl Connection {
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
     #[inline]
-    pub fn query_row<T, P, F>(&self, sql: &str, params: P, f: F) -> Result<T>
+    pub fn query_row<'s, T, P, F, S: IntoBytes<'s>>(&self, sql: S, params: P, f: F) -> Result<T>
     where
         P: Params,
         F: FnOnce(&Row<'_>) -> Result<T>,
@@ -679,7 +671,7 @@ impl Connection {
     /// # Errors
     ///
     /// Will return `Err` if the underlying SQLite call fails.
-    pub fn query_one<T, P, F>(&self, sql: &str, params: P, f: F) -> Result<T>
+    pub fn query_one<'s, T, P, F, S: IntoBytes<'s>>(&self, sql: S, params: P, f: F) -> Result<T>
     where
         P: Params,
         F: FnOnce(&Row<'_>) -> Result<T>,
@@ -689,7 +681,7 @@ impl Connection {
     }
 
     // https://sqlite.org/tclsqlite.html#onecolumn
-    pub(crate) fn one_column<T, P>(&self, sql: &str, params: P) -> Result<T>
+    pub(crate) fn one_column<'s, T, P, S: IntoBytes<'s>>(&self, sql: S, params: P) -> Result<T>
     where
         T: types::FromSql,
         P: Params,
@@ -708,7 +700,7 @@ impl Connection {
     /// # use rusqlite::{Result, Connection};
     /// fn preferred_locale(conn: &Connection) -> Result<String> {
     ///     conn.query_row_and_then(
-    ///         "SELECT value FROM preferences WHERE name='locale'",
+    ///         c"SELECT value FROM preferences WHERE name='locale'",
     ///         [],
     ///         |row| row.get(0),
     ///     )
@@ -723,7 +715,12 @@ impl Connection {
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
     #[inline]
-    pub fn query_row_and_then<T, E, P, F>(&self, sql: &str, params: P, f: F) -> Result<T, E>
+    pub fn query_row_and_then<'s, T, E, P, F, S: IntoBytes<'s>>(
+        &self,
+        sql: S,
+        params: P,
+        f: F,
+    ) -> Result<T, E>
     where
         P: Params,
         F: FnOnce(&Row<'_>) -> Result<T, E>,
@@ -740,7 +737,7 @@ impl Connection {
     /// ```rust,no_run
     /// # use rusqlite::{Connection, Result};
     /// fn insert_new_people(conn: &Connection) -> Result<()> {
-    ///     let mut stmt = conn.prepare("INSERT INTO People (name) VALUES (?1)")?;
+    ///     let mut stmt = conn.prepare(c"INSERT INTO People (name) VALUES (?1)")?;
     ///     stmt.execute(["Joe Smith"])?;
     ///     stmt.execute(["Bob Jones"])?;
     ///     Ok(())
@@ -752,7 +749,7 @@ impl Connection {
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
     #[inline]
-    pub fn prepare(&self, sql: &str) -> Result<Statement<'_>> {
+    pub fn prepare<'s, S: IntoBytes<'s>>(&self, sql: S) -> Result<Statement<'_>> {
         self.prepare_with_flags(sql, PrepFlags::default())
     }
 
@@ -764,13 +761,20 @@ impl Connection {
     /// or if the underlying SQLite call fails or if `sql` is empty or comment
     /// only.
     #[inline]
-    pub fn prepare_with_flags(&self, sql: &str, flags: PrepFlags) -> Result<Statement<'_>> {
-        let (stmt, tail) = self.db.borrow_mut().prepare(self, sql, flags)?;
+    pub fn prepare_with_flags<'s, S: IntoBytes<'s>>(
+        &self,
+        sql: S,
+        flags: PrepFlags,
+    ) -> Result<Statement<'_>> {
+        let sql = sql.into_bytes_with_nul()?;
+        let (stmt, tail) = self.db.borrow_mut().prepare(self, sql.deref(), flags)?;
         let Some(stmt) = stmt else {
             return Err(Error::Empty);
         };
         if tail != 0 {
-            match self.prepare(&sql[tail..]) {
+            match self
+                .prepare(CStr::from_bytes_with_nul(&sql[tail..]).expect("Nul-terminated bytes"))
+            {
                 Err(Error::Empty) => Ok(stmt),
                 Ok(_) => Err(Error::MultipleStatement),
                 Err(e) => Err(e),
@@ -1172,11 +1176,11 @@ impl fmt::Debug for Connection {
 ///
 /// fn main() -> Result<()> {
 ///     let conn = Connection::open_in_memory()?;
-///     let sql = r"
+///     let sql = cr"
 ///     CREATE TABLE tbl1 (col);
 ///     CREATE TABLE tbl2 (col);
 ///     ";
-///     let mut batch = Batch::new(&conn, sql);
+///     let mut batch = Batch::new(&conn, sql)?;
 ///     while let Some(mut stmt) = batch.next()? {
 ///         stmt.execute([])?;
 ///     }
@@ -1186,14 +1190,18 @@ impl fmt::Debug for Connection {
 #[derive(Debug)]
 pub struct Batch<'conn, 'sql> {
     conn: &'conn Connection,
-    sql: &'sql str,
+    sql: std::borrow::Cow<'sql, [u8]>,
     tail: usize,
 }
 
 impl<'conn, 'sql> Batch<'conn, 'sql> {
     /// Constructor
-    pub fn new(conn: &'conn Connection, sql: &'sql str) -> Self {
-        Batch { conn, sql, tail: 0 }
+    pub fn new<S: IntoBytes<'sql>>(conn: &'conn Connection, sql: S) -> Result<Self> {
+        Ok(Batch {
+            conn,
+            sql: sql.into_bytes_with_nul()?,
+            tail: 0,
+        })
     }
 }
 impl<'conn> fallible_iterator::FallibleIterator for Batch<'conn, '_> {
@@ -1434,7 +1442,7 @@ mod test {
         let path = tmp.path().join("transactions.db3");
 
         Connection::open(&path)?.execute_batch(
-            "
+            c"
             BEGIN; CREATE TABLE foo(x INTEGER);
             INSERT INTO foo VALUES(42); END;",
         )?;
@@ -1450,11 +1458,11 @@ mod test {
             let tx2 = db2.transaction()?;
 
             // SELECT first makes sqlite lock with a shared lock
-            tx1.query_row("SELECT x FROM foo LIMIT 1", [], |_| Ok(()))?;
-            tx2.query_row("SELECT x FROM foo LIMIT 1", [], |_| Ok(()))?;
+            tx1.query_row(c"SELECT x FROM foo LIMIT 1", [], |_| Ok(()))?;
+            tx2.query_row(c"SELECT x FROM foo LIMIT 1", [], |_| Ok(()))?;
 
-            tx1.execute("INSERT INTO foo VALUES(?1)", [1])?;
-            let _ = tx2.execute("INSERT INTO foo VALUES(?1)", [2]);
+            tx1.execute(c"INSERT INTO foo VALUES(?1)", [1])?;
+            let _ = tx2.execute(c"INSERT INTO foo VALUES(?1)", [2]);
 
             let _ = tx1.commit();
             let _ = tx2.commit();
@@ -1480,7 +1488,7 @@ mod test {
 
         {
             let db = Connection::open(&path)?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                    CREATE TABLE foo(x INTEGER);
                    INSERT INTO foo VALUES(42);
                    END;";
@@ -1490,7 +1498,7 @@ mod test {
         let path_string = path.to_str().unwrap();
         let db = Connection::open(path_string)?;
 
-        assert_eq!(42, db.one_column::<i64, _>("SELECT x FROM foo", [])?);
+        assert_eq!(42, db.one_column::<i64, _, _>(c"SELECT x FROM foo", [])?);
         Ok(())
     }
 
@@ -1552,7 +1560,7 @@ mod test {
         let db_path = path.join(OsStr::from_bytes(&[0xFF]));
         {
             let db = Connection::open(&db_path)?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                    CREATE TABLE foo(x INTEGER);
                    INSERT INTO foo VALUES(42);
                    END;";
@@ -1561,7 +1569,7 @@ mod test {
 
         let db = Connection::open(&db_path)?;
 
-        assert_eq!(42, db.one_column::<i64, _>("SELECT x FROM foo", [])?);
+        assert_eq!(42, db.one_column::<i64, _, _>(c"SELECT x FROM foo", [])?);
         Ok(())
     }
 
@@ -1619,7 +1627,7 @@ mod test {
     #[test]
     fn test_execute_batch() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = "BEGIN;
+        let sql = c"BEGIN;
                    CREATE TABLE foo(x INTEGER);
                    INSERT INTO foo VALUES(1);
                    INSERT INTO foo VALUES(2);
@@ -1628,11 +1636,11 @@ mod test {
                    END;";
         db.execute_batch(sql)?;
 
-        db.execute_batch("UPDATE foo SET x = 3 WHERE x < 3")?;
+        db.execute_batch(c"UPDATE foo SET x = 3 WHERE x < 3")?;
 
-        db.execute_batch("INVALID SQL").unwrap_err();
+        db.execute_batch(c"INVALID SQL").unwrap_err();
 
-        db.execute_batch("PRAGMA locking_mode = EXCLUSIVE")?;
+        db.execute_batch(c"PRAGMA locking_mode = EXCLUSIVE")?;
         Ok(())
     }
 
@@ -1640,7 +1648,7 @@ mod test {
     fn test_execute_batch_incremental_vacuum() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(
-            "PRAGMA auto_vacuum = INCREMENTAL;
+            c"PRAGMA auto_vacuum = INCREMENTAL;
              CREATE TABLE foo(x);
              INSERT INTO foo VALUES(zeroblob(100000));
              DELETE FROM foo;",
@@ -1652,7 +1660,7 @@ mod test {
         db.pragma_update(None, "incremental_vacuum", 10)?;
         assert_eq!(before - 10, free()?);
 
-        db.execute_batch("PRAGMA incremental_vacuum")?;
+        db.execute_batch(c"PRAGMA incremental_vacuum")?;
         assert_eq!(0, free()?);
         Ok(())
     }
@@ -1661,18 +1669,21 @@ mod test {
     fn test_execute_batch_select_first_row_only() -> Result<()> {
         let db = Connection::open_in_memory()?;
         // abs() overflows on the second row
-        db.execute_batch("WITH c(x) AS (VALUES(1), (-9223372036854775808)) SELECT abs(x) FROM c")
+        db.execute_batch(c"WITH c(x) AS (VALUES(1), (-9223372036854775808)) SELECT abs(x) FROM c")
     }
 
     #[test]
     fn test_execute() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER)")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER)")?;
 
-        assert_eq!(1, db.execute("INSERT INTO foo(x) VALUES (?1)", [1i32])?);
-        assert_eq!(1, db.execute("INSERT INTO foo(x) VALUES (?1)", [2i32])?);
+        assert_eq!(1, db.execute(c"INSERT INTO foo(x) VALUES (?1)", [1i32])?);
+        assert_eq!(1, db.execute(c"INSERT INTO foo(x) VALUES (?1)", [2i32])?);
 
-        assert_eq!(3, db.one_column::<i32, _>("SELECT SUM(x) FROM foo", [])?);
+        assert_eq!(
+            3,
+            db.one_column::<i32, _, _>(c"SELECT SUM(x) FROM foo", [])?
+        );
         Ok(())
     }
 
@@ -1680,7 +1691,7 @@ mod test {
     #[cfg(feature = "extra_check")]
     fn test_execute_select_with_no_row() {
         let db = checked_memory_handle();
-        let err = db.execute("SELECT 1 WHERE 1 < ?1", [1i32]).unwrap_err();
+        let err = db.execute(c"SELECT 1 WHERE 1 < ?1", [1i32]).unwrap_err();
         assert_eq!(
             err,
             Error::ExecuteReturnedResults,
@@ -1691,7 +1702,7 @@ mod test {
     #[test]
     fn test_execute_select_with_row() {
         let db = checked_memory_handle();
-        let err = db.execute("SELECT 1", []).unwrap_err();
+        let err = db.execute(c"SELECT 1", []).unwrap_err();
         assert_eq!(err, Error::ExecuteReturnedResults);
     }
 
@@ -1700,7 +1711,7 @@ mod test {
         let db = checked_memory_handle();
         let err = db
             .execute(
-                "CREATE TABLE foo(x INTEGER); CREATE TABLE foo(x INTEGER)",
+                c"CREATE TABLE foo(x INTEGER); CREATE TABLE foo(x INTEGER)",
                 [],
             )
             .unwrap_err();
@@ -1708,20 +1719,20 @@ mod test {
             Error::MultipleStatement => (),
             _ => panic!("Unexpected error: {err}"),
         }
-        db.execute("CREATE TABLE t(c); -- bim", [])
+        db.execute(c"CREATE TABLE t(c); -- bim", [])
             .expect("Tail comment should be ignored");
     }
 
     #[test]
     fn test_prepare_column_names() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER);")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER);")?;
 
-        let stmt = db.prepare("SELECT * FROM foo")?;
+        let stmt = db.prepare(c"SELECT * FROM foo")?;
         assert_eq!(stmt.column_count(), 1);
         assert_eq!(stmt.column_names().collect::<Vec<_>>(), vec!["x"]);
 
-        let stmt = db.prepare("SELECT x AS a, x AS b FROM foo")?;
+        let stmt = db.prepare(c"SELECT x AS a, x AS b FROM foo")?;
         assert_eq!(stmt.column_count(), 2);
         assert_eq!(stmt.column_names().collect::<Vec<_>>(), vec!["a", "b"]);
         Ok(())
@@ -1730,9 +1741,9 @@ mod test {
     #[test]
     fn test_prepare_execute() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER);")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER);")?;
 
-        let mut insert_stmt = db.prepare("INSERT INTO foo(x) VALUES(?1)")?;
+        let mut insert_stmt = db.prepare(c"INSERT INTO foo(x) VALUES(?1)")?;
         assert_eq!(insert_stmt.execute([1i32])?, 1);
         assert_eq!(insert_stmt.execute([2i32])?, 1);
         assert_eq!(insert_stmt.execute([3i32])?, 1);
@@ -1741,7 +1752,7 @@ mod test {
         assert_eq!(insert_stmt.execute(["goodbye"])?, 1);
         assert_eq!(insert_stmt.execute([types::Null])?, 1);
 
-        let mut update_stmt = db.prepare("UPDATE foo SET x=?1 WHERE x<?2")?;
+        let mut update_stmt = db.prepare(c"UPDATE foo SET x=?1 WHERE x<?2")?;
         assert_eq!(update_stmt.execute([3i32, 3i32])?, 2);
         assert_eq!(update_stmt.execute([3i32, 3i32])?, 0);
         assert_eq!(update_stmt.execute([8i32, 8i32])?, 3);
@@ -1751,14 +1762,14 @@ mod test {
     #[test]
     fn test_prepare_query() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER);")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER);")?;
 
-        let mut insert_stmt = db.prepare("INSERT INTO foo(x) VALUES(?1)")?;
+        let mut insert_stmt = db.prepare(c"INSERT INTO foo(x) VALUES(?1)")?;
         assert_eq!(insert_stmt.execute([1i32])?, 1);
         assert_eq!(insert_stmt.execute([2i32])?, 1);
         assert_eq!(insert_stmt.execute([3i32])?, 1);
 
-        let mut query = db.prepare("SELECT x FROM foo WHERE x < ?1 ORDER BY x DESC")?;
+        let mut query = db.prepare(c"SELECT x FROM foo WHERE x < ?1 ORDER BY x DESC")?;
         {
             let mut rows = query.query([4i32])?;
             let mut v = Vec::<i32>::new();
@@ -1786,7 +1797,7 @@ mod test {
     #[test]
     fn test_query_map() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = "BEGIN;
+        let sql = c"BEGIN;
                    CREATE TABLE foo(x INTEGER, y TEXT);
                    INSERT INTO foo VALUES(4, \"hello\");
                    INSERT INTO foo VALUES(3, \", \");
@@ -1795,7 +1806,7 @@ mod test {
                    END;";
         db.execute_batch(sql)?;
 
-        let mut query = db.prepare("SELECT x, y FROM foo ORDER BY x DESC")?;
+        let mut query = db.prepare(c"SELECT x, y FROM foo ORDER BY x DESC")?;
         let results: Result<Vec<String>> = query.query([])?.map(|row| row.get(1)).collect();
 
         assert_eq!(results?.concat(), "hello, world!");
@@ -1805,7 +1816,7 @@ mod test {
     #[test]
     fn test_query_row() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = "BEGIN;
+        let sql = c"BEGIN;
                    CREATE TABLE foo(x INTEGER);
                    INSERT INTO foo VALUES(1);
                    INSERT INTO foo VALUES(2);
@@ -1814,18 +1825,21 @@ mod test {
                    END;";
         db.execute_batch(sql)?;
 
-        assert_eq!(10, db.one_column::<i64, _>("SELECT SUM(x) FROM foo", [])?);
+        assert_eq!(
+            10,
+            db.one_column::<i64, _, _>(c"SELECT SUM(x) FROM foo", [])?
+        );
 
-        let result: Result<i64> = db.one_column("SELECT x FROM foo WHERE x > 5", []);
+        let result: Result<i64> = db.one_column(c"SELECT x FROM foo WHERE x > 5", []);
         match result.unwrap_err() {
             Error::QueryReturnedNoRows => (),
             err => panic!("Unexpected error {err}"),
         }
 
-        db.query_row("NOT A PROPER QUERY; test123", [], |_| Ok(()))
+        db.query_row(c"NOT A PROPER QUERY; test123", [], |_| Ok(()))
             .unwrap_err();
 
-        db.query_row("SELECT 1; SELECT 2;", [], |_| Ok(()))
+        db.query_row(c"SELECT 1; SELECT 2;", [], |_| Ok(()))
             .unwrap_err();
 
         Ok(())
@@ -1835,21 +1849,21 @@ mod test {
     fn test_optional() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        let result: Result<i64> = db.one_column("SELECT 1 WHERE 0 <> 0", []);
+        let result: Result<i64> = db.one_column(c"SELECT 1 WHERE 0 <> 0", []);
         let result = result.optional();
         match result? {
             None => (),
             _ => panic!("Unexpected result"),
         }
 
-        let result: Result<i64> = db.one_column("SELECT 1 WHERE 0 == 0", []);
+        let result: Result<i64> = db.one_column(c"SELECT 1 WHERE 0 == 0", []);
         let result = result.optional();
         match result? {
             Some(1) => (),
             _ => panic!("Unexpected result"),
         }
 
-        let bad_query_result: Result<i64> = db.one_column("NOT A PROPER QUERY", []);
+        let bad_query_result: Result<i64> = db.one_column(c"NOT A PROPER QUERY", []);
         let bad_query_result = bad_query_result.optional();
         bad_query_result.unwrap_err();
         Ok(())
@@ -1862,7 +1876,7 @@ mod test {
             "memory",
             db.pragma_query_one::<String>(None, "journal_mode")?
         );
-        let mode = db.one_column::<String, _>("PRAGMA journal_mode=off", [])?;
+        let mode = db.one_column::<String, _, _>(c"PRAGMA journal_mode=off", [])?;
         if cfg!(feature = "bundled") {
             assert_eq!(mode, "off");
         } else {
@@ -1886,9 +1900,9 @@ mod test {
     #[test]
     fn test_prepare_failures() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER);")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER);")?;
 
-        let err = db.prepare("SELECT * FROM does_not_exist").unwrap_err();
+        let err = db.prepare(c"SELECT * FROM does_not_exist").unwrap_err();
         assert!(format!("{err}").contains("does_not_exist"));
         Ok(())
     }
@@ -1896,12 +1910,12 @@ mod test {
     #[test]
     fn test_last_insert_rowid() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER PRIMARY KEY)")?;
-        db.execute_batch("INSERT INTO foo DEFAULT VALUES")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER PRIMARY KEY)")?;
+        db.execute_batch(c"INSERT INTO foo DEFAULT VALUES")?;
 
         assert_eq!(db.last_insert_rowid(), 1);
 
-        let mut stmt = db.prepare("INSERT INTO foo DEFAULT VALUES")?;
+        let mut stmt = db.prepare(c"INSERT INTO foo DEFAULT VALUES")?;
         for _ in 0i32..9 {
             stmt.execute([])?;
         }
@@ -1912,7 +1926,7 @@ mod test {
     #[test]
     fn test_total_changes() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = "CREATE TABLE foo(x INTEGER PRIMARY KEY, value TEXT default '' NOT NULL,
+        let sql = c"CREATE TABLE foo(x INTEGER PRIMARY KEY, value TEXT default '' NOT NULL,
                                     desc TEXT default '');
                    CREATE VIEW foo_bar AS SELECT x, desc FROM foo WHERE value = 'bar';
                    CREATE TRIGGER INSERT_FOOBAR
@@ -1924,7 +1938,7 @@ mod test {
         db.execute_batch(sql)?;
         let total_changes_before = db.total_changes();
         let changes = db
-            .prepare("INSERT INTO foo_bar VALUES(null, 'baz');")?
+            .prepare(c"INSERT INTO foo_bar VALUES(null, 'baz');")?
             .execute([])?;
         let total_changes_after = db.total_changes();
         assert_eq!(changes, 0);
@@ -1946,7 +1960,7 @@ mod test {
     fn test_is_busy() -> Result<()> {
         let db = Connection::open_in_memory()?;
         assert!(!db.is_busy());
-        let mut stmt = db.prepare("PRAGMA schema_version")?;
+        let mut stmt = db.prepare(c"PRAGMA schema_version")?;
         assert!(!db.is_busy());
         {
             let mut rows = stmt.query([])?;
@@ -1972,9 +1986,9 @@ mod test {
     #[test]
     fn test_notnull_constraint_error() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x NOT NULL)")?;
+        db.execute_batch(c"CREATE TABLE foo(x NOT NULL)")?;
 
-        let result = db.execute("INSERT INTO foo (x) VALUES (NULL)", []);
+        let result = db.execute(c"INSERT INTO foo (x) VALUES (NULL)", []);
 
         assert_matches!(
             result.unwrap_err(),
@@ -2017,7 +2031,7 @@ mod test {
         )?;
 
         let mut stmt =
-            db.prepare("SELECT interrupt() FROM (SELECT 1 UNION SELECT 2 UNION SELECT 3)")?;
+            db.prepare(c"SELECT interrupt() FROM (SELECT 1 UNION SELECT 2 UNION SELECT 3)")?;
 
         let result: Result<Vec<i32>> = stmt.query([])?.map(|r| r.get(0)).collect();
 
@@ -2047,15 +2061,15 @@ mod test {
     #[test]
     fn test_get_raw() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(i, x);")?;
+        db.execute_batch(c"CREATE TABLE foo(i, x);")?;
         let vals = ["foobar", "1234", "qwerty"];
-        let mut insert_stmt = db.prepare("INSERT INTO foo(i, x) VALUES(?1, ?2)")?;
+        let mut insert_stmt = db.prepare(c"INSERT INTO foo(i, x) VALUES(?1, ?2)")?;
         for (i, v) in vals.iter().enumerate() {
             let i_to_insert = i as i64;
             assert_eq!(insert_stmt.execute(params![i_to_insert, v])?, 1);
         }
 
-        let mut query = db.prepare("SELECT i, x FROM foo")?;
+        let mut query = db.prepare(c"SELECT i, x FROM foo")?;
         let mut rows = query.query([])?;
 
         while let Some(row) = rows.next()? {
@@ -2065,7 +2079,7 @@ mod test {
             assert_eq!(x, expect);
         }
 
-        let mut query = db.prepare("SELECT x FROM foo")?;
+        let mut query = db.prepare(c"SELECT x FROM foo")?;
         let rows = query.query_map([], |row| {
             let x = row.get_ref(0)?.as_str()?; // check From<FromSqlError> for Error
             Ok(x[..].to_owned())
@@ -2083,7 +2097,7 @@ mod test {
         let handle = unsafe { db.handle() };
         {
             let db = unsafe { Connection::from_handle(handle) }?;
-            db.execute_batch("PRAGMA VACUUM")?;
+            db.execute_batch(c"PRAGMA VACUUM")?;
         }
         db.close().unwrap();
         Ok(())
@@ -2095,7 +2109,7 @@ mod test {
         let r = unsafe { ffi::sqlite3_open(c":memory:".as_ptr(), &mut handle) };
         assert_eq!(r, ffi::SQLITE_OK);
         let db = unsafe { Connection::from_handle_owned(handle) }?;
-        db.execute_batch("PRAGMA VACUUM")
+        db.execute_batch(c"PRAGMA VACUUM")
     }
 
     mod query_and_then_tests {
@@ -2143,7 +2157,7 @@ mod test {
         #[test]
         fn test_query_and_then() -> Result<()> {
             let db = Connection::open_in_memory()?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                        CREATE TABLE foo(x INTEGER, y TEXT);
                        INSERT INTO foo VALUES(4, \"hello\");
                        INSERT INTO foo VALUES(3, \", \");
@@ -2152,7 +2166,7 @@ mod test {
                        END;";
             db.execute_batch(sql)?;
 
-            let mut query = db.prepare("SELECT x, y FROM foo ORDER BY x DESC")?;
+            let mut query = db.prepare(c"SELECT x, y FROM foo ORDER BY x DESC")?;
             let results: Result<Vec<String>> =
                 query.query_and_then([], |row| row.get(1))?.collect();
 
@@ -2163,7 +2177,7 @@ mod test {
         #[test]
         fn test_query_and_then_fails() -> Result<()> {
             let db = Connection::open_in_memory()?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                        CREATE TABLE foo(x INTEGER, y TEXT);
                        INSERT INTO foo VALUES(4, \"hello\");
                        INSERT INTO foo VALUES(3, \", \");
@@ -2172,7 +2186,7 @@ mod test {
                        END;";
             db.execute_batch(sql)?;
 
-            let mut query = db.prepare("SELECT x, y FROM foo ORDER BY x DESC")?;
+            let mut query = db.prepare(c"SELECT x, y FROM foo ORDER BY x DESC")?;
             let bad_type: Result<Vec<f64>> = query.query_and_then([], |row| row.get(1))?.collect();
 
             match bad_type.unwrap_err() {
@@ -2193,7 +2207,7 @@ mod test {
         #[test]
         fn test_query_and_then_custom_error() -> CustomResult<()> {
             let db = Connection::open_in_memory()?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                        CREATE TABLE foo(x INTEGER, y TEXT);
                        INSERT INTO foo VALUES(4, \"hello\");
                        INSERT INTO foo VALUES(3, \", \");
@@ -2202,7 +2216,7 @@ mod test {
                        END;";
             db.execute_batch(sql)?;
 
-            let mut query = db.prepare("SELECT x, y FROM foo ORDER BY x DESC")?;
+            let mut query = db.prepare(c"SELECT x, y FROM foo ORDER BY x DESC")?;
             let results: CustomResult<Vec<String>> = query
                 .query_and_then([], |row| row.get(1).map_err(CustomError::Sqlite))?
                 .collect();
@@ -2214,7 +2228,7 @@ mod test {
         #[test]
         fn test_query_and_then_custom_error_fails() -> Result<()> {
             let db = Connection::open_in_memory()?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                        CREATE TABLE foo(x INTEGER, y TEXT);
                        INSERT INTO foo VALUES(4, \"hello\");
                        INSERT INTO foo VALUES(3, \", \");
@@ -2223,7 +2237,7 @@ mod test {
                        END;";
             db.execute_batch(sql)?;
 
-            let mut query = db.prepare("SELECT x, y FROM foo ORDER BY x DESC")?;
+            let mut query = db.prepare(c"SELECT x, y FROM foo ORDER BY x DESC")?;
             let bad_type: CustomResult<Vec<f64>> = query
                 .query_and_then([], |row| row.get(1).map_err(CustomError::Sqlite))?
                 .collect();
@@ -2256,13 +2270,13 @@ mod test {
         #[test]
         fn test_query_row_and_then_custom_error() -> CustomResult<()> {
             let db = Connection::open_in_memory()?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                        CREATE TABLE foo(x INTEGER, y TEXT);
                        INSERT INTO foo VALUES(4, \"hello\");
                        END;";
             db.execute_batch(sql)?;
 
-            let query = "SELECT x, y FROM foo ORDER BY x DESC";
+            let query = c"SELECT x, y FROM foo ORDER BY x DESC";
             let results: CustomResult<String> =
                 db.query_row_and_then(query, [], |row| row.get(1).map_err(CustomError::Sqlite));
 
@@ -2273,13 +2287,13 @@ mod test {
         #[test]
         fn test_query_row_and_then_custom_error_fails() -> Result<()> {
             let db = Connection::open_in_memory()?;
-            let sql = "BEGIN;
+            let sql = c"BEGIN;
                        CREATE TABLE foo(x INTEGER, y TEXT);
                        INSERT INTO foo VALUES(4, \"hello\");
                        END;";
             db.execute_batch(sql)?;
 
-            let query = "SELECT x, y FROM foo ORDER BY x DESC";
+            let query = c"SELECT x, y FROM foo ORDER BY x DESC";
             let bad_type: CustomResult<f64> =
                 db.query_row_and_then(query, [], |row| row.get(1).map_err(CustomError::Sqlite));
 
@@ -2310,13 +2324,13 @@ mod test {
     #[test]
     fn test_dynamic() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = "BEGIN;
+        let sql = c"BEGIN;
                        CREATE TABLE foo(x INTEGER, y TEXT);
                        INSERT INTO foo VALUES(4, \"hello\");
                        END;";
         db.execute_batch(sql)?;
 
-        db.query_row("SELECT * FROM foo", [], |r| {
+        db.query_row(c"SELECT * FROM foo", [], |r| {
             assert_eq!(2, r.as_ref().column_count());
             Ok(())
         })
@@ -2324,10 +2338,10 @@ mod test {
     #[test]
     fn test_dyn_box() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER);")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER);")?;
         let b: Box<dyn ToSql> = Box::new(5);
-        db.execute("INSERT INTO foo VALUES(?1)", [b])?;
-        db.query_row("SELECT x FROM foo", [], |r| {
+        db.execute(c"INSERT INTO foo VALUES(?1)", [b])?;
+        db.query_row(c"SELECT x FROM foo", [], |r| {
             assert_eq!(5, r.get_unwrap::<_, i32>(0));
             Ok(())
         })
@@ -2337,7 +2351,7 @@ mod test {
     fn test_params() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.query_row(
-            "SELECT
+            c"SELECT
             ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
             ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
             ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30,
@@ -2356,20 +2370,20 @@ mod test {
     #[test]
     fn test_alter_table() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE x(t);")?;
+        db.execute_batch(c"CREATE TABLE x(t);")?;
         // `execute_batch` should be used but `execute` should also work
-        db.execute("ALTER TABLE x RENAME TO y;", [])?;
+        db.execute(c"ALTER TABLE x RENAME TO y;", [])?;
         Ok(())
     }
 
     #[test]
     fn test_batch() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = r"
+        let sql = cr"
              CREATE TABLE tbl1 (col);
              CREATE TABLE tbl2 (col);
              ";
-        let mut batch = Batch::new(&db, sql);
+        let mut batch = Batch::new(&db, sql)?;
         while let Some(mut stmt) = batch.next()? {
             stmt.execute([])?;
         }
@@ -2379,25 +2393,25 @@ mod test {
     #[test]
     fn test_invalid_batch() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let sql = r"
+        let sql = cr"
             PRAGMA test1;
             PRAGMA test2=?;
             PRAGMA test3;
             ";
-        let mut batch = Batch::new(&db, sql);
+        let mut batch = Batch::new(&db, sql)?;
         assert!(batch.next().is_ok());
         assert!(batch.next().is_err());
         assert!(batch.next().is_err());
-        assert!(Batch::new(&db, sql).count().is_err());
+        assert!(Batch::new(&db, sql)?.count().is_err());
         Ok(())
     }
 
     #[test]
     fn test_returning() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(x INTEGER PRIMARY KEY)")?;
+        db.execute_batch(c"CREATE TABLE foo(x INTEGER PRIMARY KEY)")?;
         let row_id =
-            db.one_column::<i64, _>("INSERT INTO foo DEFAULT VALUES RETURNING ROWID", [])?;
+            db.one_column::<i64, _, _>(c"INSERT INTO foo DEFAULT VALUES RETURNING ROWID", [])?;
         assert_eq!(row_id, 1);
         Ok(())
     }
@@ -2437,7 +2451,7 @@ mod test {
         assert_eq!(db.db_name(0)?, "main");
         assert_eq!(db.db_name(1)?, "temp");
         assert_eq!(db.db_name(2), Err(Error::InvalidDatabaseIndex(2)));
-        db.execute_batch("ATTACH DATABASE ':memory:' AS xyz;")?;
+        db.execute_batch(c"ATTACH DATABASE ':memory:' AS xyz;")?;
         assert_eq!(db.db_name(2)?, "xyz");
         Ok(())
     }
@@ -2577,8 +2591,8 @@ mod test {
         {
             let db = Connection::open(&path)?;
             db.key(DEFAULT_NAME, "secret", false)?;
-            db.execute_batch("CREATE TABLE foo(x TEXT);")?;
-            db.execute("INSERT INTO foo VALUES(?1)", ["plaintext"])?;
+            db.execute_batch(c"CREATE TABLE foo(x TEXT);")?;
+            db.execute(c"INSERT INTO foo VALUES(?1)", ["plaintext"])?;
         }
         let bytes = cfg_select! {
             all(target_family = "wasm", target_os = "unknown") => {
@@ -2593,11 +2607,11 @@ mod test {
             }
         };
         assert!(!bytes.windows(9).any(|w| w == b"plaintext"));
-        for key in ["", "PRAGMA key = 'wrong'"] {
+        for key in [c"", c"PRAGMA key = 'wrong'"] {
             let db = Connection::open(&path)?;
             db.execute_batch(key)?;
             assert_eq!(
-                db.one_column::<String, _>("SELECT x FROM foo", [])
+                db.one_column::<String, _, _>(c"SELECT x FROM foo", [])
                     .unwrap_err()
                     .sqlite_error_code(),
                 Some(ErrorCode::NotADatabase)
@@ -2606,7 +2620,7 @@ mod test {
         let db = Connection::open(&path)?;
         db.key(DEFAULT_NAME, "secret", false)?;
         assert_eq!(
-            db.one_column::<String, _>("SELECT x FROM foo", [])?,
+            db.one_column::<String, _, _>(c"SELECT x FROM foo", [])?,
             "plaintext"
         );
         Ok(())

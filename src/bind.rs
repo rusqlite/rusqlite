@@ -57,7 +57,7 @@ mod test {
     #[test]
     fn invalid_name() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let mut stmt = db.prepare("SELECT 1")?;
+        let mut stmt = db.prepare(c"SELECT 1")?;
         let err = stmt.raw_bind_parameter(1, 1).unwrap_err();
         assert_eq!(
             err.sqlite_error_code(),

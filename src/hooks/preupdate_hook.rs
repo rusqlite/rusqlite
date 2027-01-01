@@ -261,8 +261,8 @@ mod test {
                 CALLED.store(true, Ordering::Relaxed);
             }))?;
         }
-        db.execute_batch("CREATE TABLE foo (t TEXT)")?;
-        db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT)")?;
+        db.execute_batch(c"INSERT INTO foo VALUES ('lisa')")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }
@@ -273,8 +273,8 @@ mod test {
 
         static CALLED: AtomicBool = AtomicBool::new(false);
 
-        db.execute_batch("CREATE TABLE foo (t TEXT)")?;
-        db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT)")?;
+        db.execute_batch(c"INSERT INTO foo VALUES ('lisa')")?;
 
         unsafe {
             db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
@@ -300,7 +300,7 @@ mod test {
             }))?;
         }
 
-        db.execute_batch("DELETE from foo")?;
+        db.execute_batch(c"DELETE from foo")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }
@@ -311,8 +311,8 @@ mod test {
 
         static CALLED: AtomicBool = AtomicBool::new(false);
 
-        db.execute_batch("CREATE TABLE foo (t TEXT)")?;
-        db.execute_batch("INSERT INTO foo VALUES ('lisa')")?;
+        db.execute_batch(c"CREATE TABLE foo (t TEXT)")?;
+        db.execute_batch(c"INSERT INTO foo VALUES ('lisa')")?;
 
         unsafe {
             db.preupdate_hook(Some(|action, db: &str, tbl: &str, case: &PreUpdateCase| {
@@ -360,7 +360,7 @@ mod test {
             }))?;
         }
 
-        db.execute_batch("UPDATE foo SET t = 'janice'")?;
+        db.execute_batch(c"UPDATE foo SET t = 'janice'")?;
         assert!(CALLED.load(Ordering::Relaxed));
         Ok(())
     }

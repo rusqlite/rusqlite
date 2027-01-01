@@ -23,7 +23,7 @@ pub struct RawStatement {
     // One example of a case where the result of `sqlite_sql` and the value in
     // `statement_cache_key` might differ is if the statement has a `tail`.
     #[cfg(feature = "cache")]
-    statement_cache_key: Option<Arc<str>>,
+    statement_cache_key: Option<Arc<[u8]>>,
 }
 
 impl RawStatement {
@@ -39,13 +39,13 @@ impl RawStatement {
 
     #[inline]
     #[cfg(feature = "cache")]
-    pub(crate) fn set_statement_cache_key(&mut self, p: impl Into<Arc<str>>) {
-        self.statement_cache_key = Some(p.into());
+    pub(crate) fn set_statement_cache_key(&mut self, p: Arc<[u8]>) {
+        self.statement_cache_key = Some(p);
     }
 
     #[inline]
     #[cfg(feature = "cache")]
-    pub(crate) fn take_statement_cache_key(&mut self) -> Option<Arc<str>> {
+    pub(crate) fn take_statement_cache_key(&mut self) -> Option<Arc<[u8]>> {
         self.statement_cache_key.take()
     }
 

@@ -95,7 +95,7 @@ impl Connection {
     ///     };
     ///     dst.deserialize(MAIN_DB, data, false)?;
     ///     let data = dst.serialize(MAIN_DB).unwrap(); // mutable borrow occurs here
-    ///     dst.execute("INSERT INTO t VALUES (zeroblob(4096))", [])?; // <- immutable borrow occurs here
+    ///     dst.execute(c"INSERT INTO t VALUES (zeroblob(4096))", [])?; // <- immutable borrow occurs here
     ///     let Data::Shared(_) = data else { // mutable borrow later used here
     ///         panic!("expected SharedData")
     ///     };
@@ -234,7 +234,7 @@ mod test {
     #[test]
     fn serialize() -> Result<()> {
         let mut db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE x AS SELECT 'data'")?;
+        db.execute_batch(c"CREATE TABLE x AS SELECT 'data'")?;
         let data = db.serialize(MAIN_DB)?;
         let Data::Owned(data) = data else {
             panic!("expected OwnedData")
@@ -246,13 +246,13 @@ mod test {
     #[test]
     fn deserialize_read_exact() -> Result<()> {
         let mut db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE x AS SELECT 'data'")?;
+        db.execute_batch(c"CREATE TABLE x AS SELECT 'data'")?;
         let data = db.serialize(MAIN_DB)?;
 
         let mut dst = Connection::open_in_memory()?;
         let read = data.deref();
         dst.deserialize_read_exact(MAIN_DB, read, read.len(), false)?;
-        dst.execute("DELETE FROM x", [])?;
+        dst.execute(c"DELETE FROM x", [])?;
         Ok(())
     }
 
@@ -284,7 +284,7 @@ mod test {
     #[test]
     fn deserialize() -> Result<()> {
         let mut src = Connection::open_in_memory()?;
-        src.execute_batch("CREATE TABLE x AS SELECT 'data'")?;
+        src.execute_batch(c"CREATE TABLE x AS SELECT 'data'")?;
         let data = src.serialize(MAIN_DB)?;
         let Data::Owned(data) = data else {
             panic!("expected OwnedData")
@@ -292,7 +292,7 @@ mod test {
 
         let mut dst = Connection::open_in_memory()?;
         dst.deserialize(MAIN_DB, data, false)?;
-        dst.execute("DELETE FROM x", [])?;
+        dst.execute(c"DELETE FROM x", [])?;
         Ok(())
     }
 }

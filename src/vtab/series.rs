@@ -648,50 +648,50 @@ mod test {
 
         let tests = vec![
             (
-                "SELECT value FROM generate_series(0,20,5)",
+                c"SELECT value FROM generate_series(0,20,5)",
                 vec![0, 5, 10, 15, 20],
             ),
             (
-                "SELECT value FROM generate_series WHERE start=1 AND stop=9 AND step=2",
+                c"SELECT value FROM generate_series WHERE start=1 AND stop=9 AND step=2",
                 vec![1, 3, 5, 7, 9],
             ),
             (
-                "SELECT value FROM generate_series(0) LIMIT 5",
+                c"SELECT value FROM generate_series(0) LIMIT 5",
                 vec![0, 1, 2, 3, 4],
             ),
             (
-                "SELECT value FROM generate_series(0,32,5) ORDER BY value DESC",
+                c"SELECT value FROM generate_series(0,32,5) ORDER BY value DESC",
                 vec![30, 25, 20, 15, 10, 5, 0],
             ),
             (
-                "SELECT value FROM generate_series(0,32,5) ORDER BY rowid DESC LIMIT 3",
+                c"SELECT value FROM generate_series(0,32,5) ORDER BY rowid DESC LIMIT 3",
                 vec![30, 25, 20],
             ),
             (
-                "SELECT value
+                c"SELECT value
                 FROM generate_series(9223372036854775807,-9223372036854775808,-9223372036854775808)
                 ORDER BY value ASC",
                 vec![-1, i64::MAX],
             ),
             (
-                "SELECT value FROM generate_series(60,73,6) WHERE value=66",
+                c"SELECT value FROM generate_series(60,73,6) WHERE value=66",
                 vec![66],
             ),
             (
-                "SELECT value
+                c"SELECT value
                 FROM generate_series(-9223372036854775808, 9223372036854775807, 2)
                 WHERE value BETWEEN 1 AND 5;",
                 vec![2, 4],
             ),
-            ("SELECT * FROM generate_series(0,0,0);", vec![0]),
+            (c"SELECT * FROM generate_series(0,0,0);", vec![0]),
             (
-                "SELECT value FROM generate_series(9223372036854775805,9223372036854775807)
+                c"SELECT value FROM generate_series(9223372036854775805,9223372036854775807)
                  WHERE value<9223372036854775807.0
                  LIMIT 3",
                 vec![i64::MAX - 2, i64::MAX - 1, i64::MAX],
             ),
             (
-                "SELECT value FROM generate_series(-9223372036854775808,1)
+                c"SELECT value FROM generate_series(-9223372036854775808,1)
                  WHERE value>=-9223372036854775808.0
                  LIMIT 3",
                 vec![i64::MIN, i64::MIN + 1, i64::MIN + 2],
@@ -713,39 +713,39 @@ mod test {
         series::load_module(&db)?;
 
         let tests = vec![
-            "SELECT value FROM generate_series(NULL)",
-            "SELECT value FROM generate_series(5,NULL)",
-            "SELECT value FROM generate_series(5,10,NULL)",
-            "SELECT value FROM generate_series(NULL,10,2)",
-            "SELECT value FROM generate_series(5,NULL,2)",
-            "SELECT value FROM generate_series(NULL) ORDER BY value DESC",
-            "SELECT value FROM generate_series(0,-1)",
-            "SELECT value FROM generate_series() WHERE value BETWEEN 10 AND 5",
-            "SELECT value FROM generate_series(5,10,2) LIMIT 1 OFFSET 5",
-            "SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
+            c"SELECT value FROM generate_series(NULL)",
+            c"SELECT value FROM generate_series(5,NULL)",
+            c"SELECT value FROM generate_series(5,10,NULL)",
+            c"SELECT value FROM generate_series(NULL,10,2)",
+            c"SELECT value FROM generate_series(5,NULL,2)",
+            c"SELECT value FROM generate_series(NULL) ORDER BY value DESC",
+            c"SELECT value FROM generate_series(0,-1)",
+            c"SELECT value FROM generate_series() WHERE value BETWEEN 10 AND 5",
+            c"SELECT value FROM generate_series(5,10,2) LIMIT 1 OFFSET 5",
+            c"SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
    WHERE value>9223372036854775807",
-            "SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
+            c"SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
    WHERE value<-9223372036854775808",
-            "SELECT value FROM generate_series(-9223372036854775808,
+            c"SELECT value FROM generate_series(-9223372036854775808,
   -9223372036854775806) WHERE value < CAST(-9223372036854775808 AS REAL)",
-            "SELECT value FROM generate_series(9223372036854775805,
+            c"SELECT value FROM generate_series(9223372036854775805,
   9223372036854775807) WHERE value >= CAST(9223372036854775807 AS REAL)",
-            "SELECT value FROM generate_series(1,10) WHERE value=5.5",
-            "SELECT value FROM generate_series(9223372036854775807,
+            c"SELECT value FROM generate_series(1,10) WHERE value=5.5",
+            c"SELECT value FROM generate_series(9223372036854775807,
                                 -9223372036854775808,
                                 -9223372036854775808)
              LIMIT 100 OFFSET 9223372036854775807",
-            "SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
+            c"SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
    WHERE value=9.2234e18",
-            "SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
+            c"SELECT value FROM generate_series(-9223372036854775808,+9223372036854775807)
    WHERE value=-9.2234e18",
-            "SELECT value FROM generate_series(1,10) WHERE value='3'",
-            "SELECT value FROM generate_series(1,10) WHERE value>='3'",
-            "SELECT value FROM generate_series(1,10) WHERE value>'3.5'",
-            "SELECT value FROM generate_series(1) WHERE value>1e19",
+            c"SELECT value FROM generate_series(1,10) WHERE value='3'",
+            c"SELECT value FROM generate_series(1,10) WHERE value>='3'",
+            c"SELECT value FROM generate_series(1,10) WHERE value>'3.5'",
+            c"SELECT value FROM generate_series(1) WHERE value>1e19",
         ];
         for test in tests {
-            let series = db.one_column::<i64, _>(test, []).optional()?;
+            let series = db.one_column::<i64, _, _>(test, []).optional()?;
             assert_eq!(None, series);
         }
 

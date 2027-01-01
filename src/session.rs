@@ -631,7 +631,7 @@ impl Connection {
     ///
     ///     let mut session = Session::new(&db)?;
     ///     session.attach::<&str>(None)?;
-    ///     db.execute("INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
+    ///     db.execute(c"INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
     ///     let cs = session.changeset()?;
     ///     db.apply(
     ///         &cs,
@@ -852,13 +852,13 @@ mod test {
 
     fn one_changeset_insert() -> Result<Changeset> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
+        db.execute_batch(c"CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
         let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
-        db.execute("INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
 
         session.changeset()
     }
@@ -866,26 +866,26 @@ mod test {
     fn one_changeset_update() -> Result<Changeset> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(
-            "CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL, i INTEGER NOT NULL DEFAULT 0);",
+            c"CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL, i INTEGER NOT NULL DEFAULT 0);",
         )?;
-        db.execute_batch("INSERT INTO foo (t) VALUES ('bar');")?;
+        db.execute_batch(c"INSERT INTO foo (t) VALUES ('bar');")?;
 
         let mut session = unsafe { Session::new(&db) }?;
         session.attach::<&str>(None)?;
-        db.execute("UPDATE foo SET i=100 WHERE t='bar';", [])?;
+        db.execute(c"UPDATE foo SET i=100 WHERE t='bar';", [])?;
 
         session.changeset()
     }
 
     fn one_changeset_strm() -> Result<Vec<u8>> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
+        db.execute_batch(c"CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
         let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
-        db.execute("INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
 
         let mut output = Vec::new();
         session.changeset_strm(&mut output)?;
@@ -945,7 +945,7 @@ mod test {
         let changeset = one_changeset_insert()?;
 
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
+        db.execute_batch(c"CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
         static CALLED: AtomicBool = AtomicBool::new(false);
         db.apply(
@@ -958,7 +958,7 @@ mod test {
         )?;
 
         assert!(!CALLED.load(Ordering::Relaxed));
-        let check = db.query_row("SELECT 1 FROM foo WHERE t = ?1", ["bar"], |row| {
+        let check = db.query_row(c"SELECT 1 FROM foo WHERE t = ?1", ["bar"], |row| {
             row.get::<_, i32>(0)
         })?;
         assert_eq!(1, check);
@@ -984,7 +984,7 @@ mod test {
         let output = one_changeset_strm()?;
 
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
+        db.execute_batch(c"CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
         let mut input = output.as_slice();
         db.apply_strm(
@@ -993,7 +993,7 @@ mod test {
             |_conflict_type, _item| ConflictAction::SQLITE_CHANGESET_OMIT,
         )?;
 
-        let check = db.query_row("SELECT 1 FROM foo WHERE t = ?1", ["bar"], |row| {
+        let check = db.query_row(c"SELECT 1 FROM foo WHERE t = ?1", ["bar"], |row| {
             row.get::<_, i32>(0)
         })?;
         assert_eq!(1, check);
@@ -1003,13 +1003,13 @@ mod test {
     #[test]
     fn session_empty() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
+        db.execute_batch(c"CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
         let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
-        db.execute("INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
+        db.execute(c"INSERT INTO foo (t) VALUES (?1);", ["bar"])?;
 
         assert!(!session.is_empty());
         Ok(())
@@ -1040,7 +1040,7 @@ mod test {
     #[test]
     fn diff_no_such_table() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
+        db.execute_batch(c"CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
         let mut session = unsafe { Session::new(&db) }?;
         session.attach::<&str>(None)?;

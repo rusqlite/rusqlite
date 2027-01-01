@@ -7,7 +7,7 @@ use std::sync::Arc;
 use hashlink::LruCache;
 
 use crate::raw_statement::RawStatement;
-use crate::{Connection, PrepFlags, Result, Statement};
+use crate::{Connection, IntoBytes, PrepFlags, Result, Statement};
 
 impl Connection {
     /// Prepare a SQL statement for execution, returning a previously prepared
@@ -19,13 +19,13 @@ impl Connection {
     /// # use rusqlite::{Connection, Result};
     /// fn insert_new_people(conn: &Connection) -> Result<()> {
     ///     {
-    ///         let mut stmt = conn.prepare_cached("INSERT INTO People (name) VALUES (?1)")?;
+    ///         let mut stmt = conn.prepare_cached(c"INSERT INTO People (name) VALUES (?1)")?;
     ///         stmt.execute(["Joe Smith"])?;
     ///     }
     ///     {
     ///         // This will return the same underlying SQLite statement handle without
     ///         // having to prepare it again.
-    ///         let mut stmt = conn.prepare_cached("INSERT INTO People (name) VALUES (?1)")?;
+    ///         let mut stmt = conn.prepare_cached(c"INSERT INTO People (name) VALUES (?1)")?;
     ///         stmt.execute(["Bob Jones"])?;
     ///     }
     ///     Ok(())
@@ -37,7 +37,7 @@ impl Connection {
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
     #[inline]
-    pub fn prepare_cached(&self, sql: &str) -> Result<CachedStatement<'_>> {
+    pub fn prepare_cached<'s, S: IntoBytes<'s>>(&self, sql: S) -> Result<CachedStatement<'_>> {
         self.cache.get(self, sql)
     }
 
@@ -60,7 +60,7 @@ impl Connection {
 
 /// Prepared statements LRU cache.
 #[derive(Debug)]
-pub struct StatementCache(RefCell<LruCache<Arc<str>, RawStatement>>);
+pub struct StatementCache(RefCell<LruCache<Arc<[u8]>, RawStatement>>);
 
 unsafe impl Send for StatementCache {}
 
@@ -136,26 +136,28 @@ impl StatementCache {
     //
     // Will return `Err` if no cached statement can be found and the underlying
     // SQLite prepare call fails.
-    fn get<'conn>(
+    fn get<'conn, 's, S: IntoBytes<'s>>(
         &'conn self,
         conn: &'conn Connection,
-        sql: &str,
+        sql: S,
     ) -> Result<CachedStatement<'conn>> {
-        let trimmed = sql.trim();
+        let key = sql.as_key();
         let mut cache = self.0.borrow_mut();
-        let stmt = match cache.remove_entry(trimmed) {
+        let stmt = match cache.remove_entry(key) {
             // The key removed with the statement is reused: no allocation on a
             // hit.
             Some((key, mut raw_stmt)) => {
                 raw_stmt.set_statement_cache_key(key);
                 Ok(Statement::new(conn, raw_stmt))
             }
-            None => conn
-                .prepare_with_flags(trimmed, PrepFlags::SQLITE_PREPARE_PERSISTENT)
-                .map(|mut stmt| {
-                    stmt.stmt.set_statement_cache_key(trimmed);
-                    stmt
-                }),
+            None => {
+                let key: Arc<[u8]> = key.into();
+                conn.prepare_with_flags(sql, PrepFlags::SQLITE_PREPARE_PERSISTENT)
+                    .map(|mut stmt| {
+                        stmt.stmt.set_statement_cache_key(key);
+                        stmt
+                    })
+            }
         };
         stmt.map(|stmt| CachedStatement::new(stmt, self))
     }
@@ -212,7 +214,7 @@ mod test {
         assert_eq!(0, cache.len());
         assert!(initial_capacity > 0);
 
-        let sql = "PRAGMA schema_version";
+        let sql = c"PRAGMA schema_version";
         {
             let mut stmt = db.prepare_cached(sql)?;
             assert_eq!(0, cache.len());
@@ -238,7 +240,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         let cache = &db.cache;
 
-        let sql = "PRAGMA schema_version";
+        let sql = c"PRAGMA schema_version";
         {
             let mut stmt = db.prepare_cached(sql)?;
             assert_eq!(0, cache.len());
@@ -271,7 +273,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         let cache = &db.cache;
 
-        let sql = "PRAGMA schema_version";
+        let sql = c"PRAGMA schema_version";
         {
             let mut stmt = db.prepare_cached(sql)?;
             assert_eq!(0, cache.len());
@@ -286,13 +288,13 @@ mod test {
     fn test_ddl() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(
-            r"
+            cr"
             CREATE TABLE foo (x INT);
             INSERT INTO foo VALUES (1);
         ",
         )?;
 
-        let sql = "SELECT * FROM foo";
+        let sql = c"SELECT * FROM foo";
 
         {
             let mut stmt = db.prepare_cached(sql)?;
@@ -300,7 +302,7 @@ mod test {
         }
 
         db.execute_batch(
-            r"
+            cr"
             ALTER TABLE foo ADD COLUMN y INT;
             UPDATE foo SET y = 2;
         ",
@@ -319,7 +321,7 @@ mod test {
     #[test]
     fn test_connection_close() -> Result<()> {
         let conn = Connection::open_in_memory()?;
-        conn.prepare_cached("SELECT * FROM sqlite_master;")?;
+        conn.prepare_cached(c"SELECT * FROM sqlite_master;")?;
 
         conn.close().expect("connection not closed");
         Ok(())
@@ -332,7 +334,7 @@ mod test {
         assert_eq!(0, cache.len());
 
         //let sql = " PRAGMA schema_version; -- comment";
-        let sql = "PRAGMA schema_version; ";
+        let sql = c"PRAGMA schema_version; ";
         {
             let mut stmt = db.prepare_cached(sql)?;
             assert_eq!(0, cache.len());

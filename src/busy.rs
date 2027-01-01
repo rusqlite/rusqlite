@@ -124,7 +124,7 @@ mod test {
         let mut db1 = Connection::open(&path)?;
         let tx1 = db1.transaction_with_behavior(TransactionBehavior::Exclusive)?;
         let db2 = Connection::open(&path)?;
-        let r: Result<()> = db2.query_row("PRAGMA schema_version", [], |_| unreachable!());
+        let r: Result<()> = db2.query_row(c"PRAGMA schema_version", [], |_| unreachable!());
         assert_eq!(
             r.unwrap_err().sqlite_error_code(),
             Some(ErrorCode::DatabaseBusy)
@@ -151,13 +151,13 @@ mod test {
         let path = temp_dir.path().join("busy-handler.db3");
 
         let mut db1 = Connection::open(&path)?;
-        db1.execute_batch("CREATE TABLE IF NOT EXISTS t(a)")?;
+        db1.execute_batch(c"CREATE TABLE IF NOT EXISTS t(a)")?;
         let mut db2 = Connection::open(&path)?;
         unsafe {
             db2.busy_handler(Some(busy_handler))?;
         }
-        db1.execute_batch("BEGIN EXCLUSIVE")?;
-        let err = db2.prepare("SELECT * FROM t").unwrap_err();
+        db1.execute_batch(c"BEGIN EXCLUSIVE")?;
+        let err = db2.prepare(c"SELECT * FROM t").unwrap_err();
         assert_eq!(err.sqlite_error_code(), Some(ErrorCode::DatabaseBusy));
         assert!(CALLED.load(Ordering::Relaxed));
         unsafe {

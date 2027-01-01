@@ -502,7 +502,7 @@ pub unsafe fn decode_result_raw(db: *mut ffi::sqlite3, code: c_int) -> Result<()
 
 #[cold]
 #[allow(unused_variables)]
-pub unsafe fn error_with_offset(db: *mut ffi::sqlite3, code: c_int, sql: &str) -> Error {
+pub unsafe fn error_with_offset(db: *mut ffi::sqlite3, code: c_int, sql: &[u8]) -> Error {
     unsafe {
         if db.is_null() {
             error_from_sqlite_code(code, None)
@@ -515,7 +515,7 @@ pub unsafe fn error_with_offset(db: *mut ffi::sqlite3, code: c_int, sql: &str) -
                     return Error::SqlInputError {
                         error,
                         msg: msg.unwrap_or("error".to_owned()),
-                        sql: sql.to_owned(),
+                        sql: String::from_utf8_lossy(sql).into_owned(),
                         offset,
                     };
                 }

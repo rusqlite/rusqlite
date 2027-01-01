@@ -1,6 +1,10 @@
 // Internal utilities
 pub(crate) mod param_cache;
 mod small_cstr;
+
+use std::borrow::Cow;
+use std::ffi::{CStr, CString};
+
 pub(crate) use param_cache::ParamIndexCache;
 pub(crate) use small_cstr::SmallCString;
 
@@ -8,7 +12,6 @@ pub(crate) mod sqlite3_str;
 pub(crate) use sqlite3_str::alloc;
 // Doesn't use any modern features or vtab stuff, but is only used by them.
 mod sqlite_string;
-use std::ffi::CStr;
 
 pub(crate) use sqlite_string::SqliteMallocString;
 
@@ -73,6 +76,45 @@ impl Name for &CStr {
     #[inline]
     fn as_cstr(&self) -> Result<Named<'_>> {
         Ok(Named::C(self))
+    }
+}
+
+/// SQL batch should be nul-terminated
+pub trait IntoBytes<'b> {
+    /// Return a nul-terminated string
+    fn into_bytes_with_nul(self) -> Result<Cow<'b, [u8]>>;
+    /// Bytes without nul
+    #[cfg(feature = "cache")]
+    fn as_key(&self) -> &[u8];
+}
+impl<'b> IntoBytes<'b> for &'b str {
+    fn into_bytes_with_nul(self) -> Result<Cow<'b, [u8]>> {
+        Ok(Cow::Owned(CString::new(self)?.into_bytes_with_nul()))
+    }
+
+    #[cfg(feature = "cache")]
+    fn as_key(&self) -> &[u8] {
+        self.trim().as_bytes()
+    }
+}
+impl IntoBytes<'static> for String {
+    fn into_bytes_with_nul(self) -> Result<Cow<'static, [u8]>> {
+        Ok(Cow::Owned(CString::new(self)?.into_bytes_with_nul()))
+    }
+
+    #[cfg(feature = "cache")]
+    fn as_key(&self) -> &[u8] {
+        self.trim().as_bytes()
+    }
+}
+impl<'b> IntoBytes<'b> for &'b CStr {
+    fn into_bytes_with_nul(self) -> Result<Cow<'b, [u8]>> {
+        Ok(Cow::Borrowed(self.to_bytes_with_nul()))
+    }
+
+    #[cfg(feature = "cache")]
+    fn as_key(&self) -> &[u8] {
+        self.to_bytes()
     }
 }
 
