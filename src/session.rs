@@ -324,7 +324,7 @@ pub struct ChangesetIter<'changeset> {
 impl ChangesetIter<'_> {
     /// Create an iterator on `input`
     #[inline]
-    pub fn start_strm<'input>(input: &'input &mut dyn Read) -> Result<ChangesetIter<'input>> {
+    pub fn start_strm<'input>(input: &'input mut &mut dyn Read) -> Result<ChangesetIter<'input>> {
         let mut it = ptr::null_mut();
         check(unsafe {
             ffi::sqlite3changeset_start_strm(
@@ -920,8 +920,8 @@ mod test {
         assert!(!output.is_empty());
         assert_eq!(14, output.len());
 
-        let input: &mut dyn Read = &mut output.as_slice();
-        let mut iter = ChangesetIter::start_strm(&input)?;
+        let mut input: &mut dyn Read = &mut output.as_slice();
+        let mut iter = ChangesetIter::start_strm(&mut input)?;
         let item = iter.next()?;
         assert!(item.is_some());
         Ok(())
