@@ -29,14 +29,28 @@ pub struct Session<'conn> {
 
 impl Session<'_> {
     /// Create a new session object
+    ///
+    /// # Safety
+    ///
+    /// It is not possible for an application to register a pre-update hook on a
+    /// database handle that has one or more session objects attached. Nor is it
+    /// possible to create a session object attached to a database handle for
+    /// which a pre-update hook is already defined.
     #[inline]
-    pub fn new(db: &Connection) -> Result<Session<'_>> {
-        Session::new_with_name(db, MAIN_DB)
+    pub unsafe fn new(db: &Connection) -> Result<Session<'_>> {
+        unsafe { Session::new_with_name(db, MAIN_DB) }
     }
 
     /// Create a new session object
+    ///
+    /// # Safety
+    ///
+    /// It is not possible for an application to register a pre-update hook on a
+    /// database handle that has one or more session objects attached. Nor is it
+    /// possible to create a session object attached to a database handle for
+    /// which a pre-update hook is already defined.
     #[inline]
-    pub fn new_with_name<N: Name>(db: &Connection, name: N) -> Result<Session<'_>> {
+    pub unsafe fn new_with_name<N: Name>(db: &Connection, name: N) -> Result<Session<'_>> {
         let name = name.as_cstr()?;
 
         let db = db.db.borrow_mut().db;
@@ -840,7 +854,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
@@ -856,7 +870,7 @@ mod test {
         )?;
         db.execute_batch("INSERT INTO foo (t) VALUES ('bar');")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         session.attach::<&str>(None)?;
         db.execute("UPDATE foo SET i=100 WHERE t='bar';", [])?;
 
@@ -867,7 +881,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
@@ -991,7 +1005,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_empty());
 
         session.attach::<&str>(None)?;
@@ -1005,7 +1019,7 @@ mod test {
     fn session_set_enabled() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(session.is_enabled());
         session.set_enabled(false);
         assert!(!session.is_enabled());
@@ -1016,7 +1030,7 @@ mod test {
     fn session_set_indirect() -> Result<()> {
         let db = Connection::open_in_memory()?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         assert!(!session.is_indirect());
         session.set_indirect(true);
         assert!(session.is_indirect());
@@ -1028,7 +1042,7 @@ mod test {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE foo(t TEXT PRIMARY KEY NOT NULL);")?;
 
-        let mut session = Session::new(&db)?;
+        let mut session = unsafe { Session::new(&db) }?;
         session.attach::<&str>(None)?;
         session.set_enabled(false);
         let err = session.diff(c"main", c"foo").unwrap_err();
