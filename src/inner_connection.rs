@@ -217,6 +217,8 @@ impl InnerConnection {
         };
         // If there is an error, *ppStmt is set to NULL.
         if r != ffi::SQLITE_OK {
+            // `Batch` appends a nul
+            let sql = sql.strip_suffix('\0').unwrap_or(sql);
             return Err(unsafe { error_with_offset(self.db, r, sql) });
         }
         // If the input text contains no SQL (if the input is an empty string or
@@ -228,7 +230,11 @@ impl InnerConnection {
             if n <= 0 || n >= len as isize {
                 0
             } else {
-                n as usize
+                // Preparing a rest without a statement could fail after a successful COMMIT
+                match sql.as_bytes()[n as usize..].trim_ascii_start() {
+                    [] | [0, ..] => 0,
+                    _ => n as usize,
+                }
             }
         };
         Ok((

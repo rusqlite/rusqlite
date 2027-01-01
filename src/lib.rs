@@ -54,6 +54,7 @@
 #![warn(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::default::Default;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
@@ -514,15 +515,10 @@ impl Connection {
     /// Will return `Err` if `sql` cannot be converted to a C-compatible string
     /// or if the underlying SQLite call fails.
     pub fn execute_batch(&self, sql: &str) -> Result<()> {
-        let mut sql = sql;
-        while !sql.is_empty() {
-            let (stmt, tail) = self
-                .db
-                .borrow_mut()
-                .prepare(self, sql, PrepFlags::default())?;
-            if let Some(stmt) = stmt
-                && stmt.step()?
-            {
+        use fallible_iterator::FallibleIterator as _;
+        let mut batch = Batch::new(self, sql);
+        while let Some(stmt) = batch.next()? {
+            if stmt.step()? {
                 // Some PRAGMA may return rows
                 if false {
                     return Err(Error::ExecuteReturnedResults);
@@ -534,10 +530,6 @@ impl Connection {
                 // first row
                 stmt.reset()?;
             }
-            if tail == 0 || tail >= sql.len() {
-                break;
-            }
-            sql = &sql[tail..];
         }
         Ok(())
     }
@@ -1186,14 +1178,24 @@ impl fmt::Debug for Connection {
 #[derive(Debug)]
 pub struct Batch<'conn, 'sql> {
     conn: &'conn Connection,
-    sql: &'sql str,
+    // With several statements, ends with a nul:
+    // otherwise SQLite copies all the remaining SQL for each of them
+    sql: Cow<'sql, str>,
     tail: usize,
 }
 
 impl<'conn, 'sql> Batch<'conn, 'sql> {
     /// Constructor
     pub fn new(conn: &'conn Connection, sql: &'sql str) -> Self {
-        Batch { conn, sql, tail: 0 }
+        Batch {
+            conn,
+            sql: if sql.trim_end_matches(';').contains(';') {
+                Cow::Owned([sql, "\0"].concat())
+            } else {
+                Cow::Borrowed(sql)
+            },
+            tail: 0,
+        }
     }
 }
 impl<'conn> fallible_iterator::FallibleIterator for Batch<'conn, '_> {
@@ -1662,6 +1664,36 @@ mod test {
         let db = Connection::open_in_memory()?;
         // abs() overflows on the second row
         db.execute_batch("WITH c(x) AS (VALUES(1), (-9223372036854775808)) SELECT abs(x) FROM c")
+    }
+
+    #[test]
+    fn test_execute_batch_error_sql() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        let err = db.execute_batch("SELECT 1; SELECT foo").unwrap_err();
+        assert!(matches!(err, Error::SqlInputError { sql, offset: 8, .. } if sql == " SELECT foo"));
+        Ok(())
+    }
+
+    #[test]
+    fn test_prepare_tail() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        let prepare = |sql| db.db.borrow_mut().prepare(&db, sql, PrepFlags::default());
+        assert_eq!(0, prepare("SELECT 1\0")?.1);
+        assert_eq!(0, prepare("SELECT 1; \n")?.1);
+        assert_eq!(9, prepare("SELECT 1;SELECT 2\0")?.1);
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(feature = "limits")]
+    fn test_execute_batch_longer_than_sql_limit() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE foo(x INTEGER)")?;
+        // Only each statement has to fit, not all the SQL
+        db.set_limit(limits::Limit::SQLITE_LIMIT_SQL_LENGTH, 100)?;
+        db.execute_batch(&"INSERT INTO foo VALUES(1);\n".repeat(50))?;
+        assert_eq!(50, db.one_column::<i64, _>("SELECT count(*) FROM foo", [])?);
+        Ok(())
     }
 
     #[test]
