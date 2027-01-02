@@ -174,6 +174,7 @@ You can adjust this behavior in a number of ways:
   If `LIBSQLITE3_FLAGS` contains `-DSQLCIPHER_CRYPTO_CUSTOM=<function>`, `libsqlite3-sys` links no crypto library: SQLCipher calls `int <function>(sqlcipher_provider *)`, which you must define and link, to set up its crypto provider.
 
 * When linking against a SQLite (or SQLCipher) library already on the system (so *not* using any of the `bundled` features), you can set the `SQLITE3_LIB_DIR` (or `SQLCIPHER_LIB_DIR`) environment variable to point to a directory containing the library. You can also set the `SQLITE3_INCLUDE_DIR` (or `SQLCIPHER_INCLUDE_DIR`) variable to point to the directory containing `sqlite3.h`.
+  If `pkg-config` finds another copy of the library, that one may be linked instead. Set `LIBSQLITE3_SYS_USE_PKG_CONFIG=0` to skip `pkg-config`.
 * Installing the sqlite3 development packages will usually be all that is required, but
   the build helpers for [pkg-config](https://github.com/alexcrichton/pkg-config-rs)
   and [vcpkg](https://github.com/mcgoo/vcpkg-rs) have some additional configuration
