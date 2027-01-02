@@ -519,6 +519,12 @@ mod build_linked {
             _ => "dylib",
         }
     }
+
+    // `LIBSQLITE3_SYS_USE_PKG_CONFIG=0` turns pkg-config off.
+    fn use_pkg_config() -> bool {
+        !env::var_os("LIBSQLITE3_SYS_USE_PKG_CONFIG").is_some_and(|s| s == "0")
+    }
+
     // Prints the necessary cargo link commands and returns the path to the
     // header.
     fn find_sqlite() -> HeaderLocation {
@@ -544,10 +550,11 @@ mod build_linked {
             let pkgconfig_path = Path::new(&dir).join("pkgconfig");
             unsafe { env::set_var("PKG_CONFIG_PATH", pkgconfig_path) };
             #[cfg(not(feature = "loadable_extension"))]
-            if pkg_config::Config::new()
-                .atleast_version("3.45.3")
-                .probe(link_lib)
-                .is_err()
+            if !use_pkg_config()
+                || pkg_config::Config::new()
+                    .atleast_version("3.45.3")
+                    .probe(link_lib)
+                    .is_err()
             {
                 // Otherwise just emit the bare minimum link commands.
                 println!("cargo:rustc-link-lib={}={link_lib}", find_link_mode());
@@ -561,10 +568,11 @@ mod build_linked {
         }
 
         // See if pkg-config can do everything for us.
-        if let Ok(mut lib) = pkg_config::Config::new()
-            .atleast_version("3.45.3")
-            .print_system_libs(false)
-            .probe(link_lib)
+        if use_pkg_config()
+            && let Ok(mut lib) = pkg_config::Config::new()
+                .atleast_version("3.45.3")
+                .print_system_libs(false)
+                .probe(link_lib)
         {
             if let Some(header) = lib.include_paths.pop() {
                 HeaderLocation::FromPath(header.to_string_lossy().into())
